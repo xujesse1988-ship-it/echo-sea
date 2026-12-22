@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
 <meta charset="utf-8">
-<title>回声之海</title>
-<meta name="claude:search" content="回声之海是一个可以自由探索的三维海底冒险站点。玩家驾驶外婆留下的潜艇，带着走失的小鲸噗噜，用声呐寻找散落在珊瑚花园、巨藻森林、沉船湾、沉没之城和荧光谷里的五段回声，最后潜入蓝洞深渊唤醒岛鲸。画面是明亮的手绘童话风格，带有生物图鉴、海图、漂流瓶信件和原创配乐，支持键盘、鼠标、触屏和手柄。">
-<meta name="description" content="驾着外婆的潜艇，带一头小鲸找回散落在海底的五段回声。一个可以自由探索的三维海底冒险站点。">
+<title>Sea of Echoes</title>
+<meta name="claude:search" content="Sea of Echoes is a free-roaming 3D undersea adventure that runs in the browser, in English and Chinese. Pilot a grandmother’s submarine with a lost baby whale named Bloop, and use sonar to find five echoes hidden in a coral garden, a kelp forest, a shipwreck bay, a sunken city and a glowing canyon, then dive into the Blue Hole to wake the island whale. Bright hand-painted storybook look, with a creature book, sea map, message bottles and an original score. Works with keyboard, mouse, touch and gamepad. 回声之海是一个可以自由探索的三维海底冒险站点。玩家驾驶外婆留下的潜艇，带着走失的小鲸噗噜，用声呐寻找散落在珊瑚花园、巨藻森林、沉船湾、沉没之城和荧光谷里的五段回声，最后潜入蓝洞深渊唤醒岛鲸。画面是明亮的手绘童话风格，带有生物图鉴、海图、漂流瓶信件和原创配乐，支持键盘、鼠标、触屏和手柄。">
+<meta name="description" content="Take Grandma’s submarine and a lost baby whale, and find the five echoes scattered across the seafloor. A free-roaming 3D undersea adventure. 驾着外婆的潜艇，带一头小鲸找回散落在海底的五段回声。">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0a6ea8">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230a7fb5'/%3E%3Cpath d='M12 40c0-15 10-26 24-26 10 0 16 7 16 15 0 7-5 12-11 12-5 0-9-3-9-8 0-4 3-6 6-6M12 40c3 8 12 12 22 12 8 0 14-2 18-7' fill='none' stroke='%23ffd27a' stroke-width='6' stroke-linecap='round'/%3E%3C/svg%3E">
@@ -18,8 +18,12 @@
 
 <div id="load" role="status" aria-live="polite">
   <div class="tank"><svg viewBox="0 0 1200 60" preserveAspectRatio="none" aria-hidden="true"><path d="M0 30C100 8 200 8 300 30S500 52 600 30 800 8 900 30 1100 52 1200 30V60H0Z"/></svg><i></i></div>
-  <div class="mid"><strong>回声之海</strong><span id="loadt">正在注水</span></div>
+  <div class="mid"><strong>Sea of Echoes</strong><span id="loadt">Filling the sea</span></div>
 </div>
+<script>/* 装载画面比主程序先出现：默认英文，上次选了中文就换过来 */
+(function(){var z=false,$=function(s){return document.querySelector(s)};try{z=(new URLSearchParams(location.search).get("lang")||JSON.parse(localStorage.getItem("echo-sea.set")||"{}").lang)=="zh"}catch(e){}
+if(z){document.documentElement.lang="zh-CN";document.title=$("#load strong").textContent="回声之海";$("#loadt").textContent="正在注水"}
+window.__p=function(k,en,zh){var l=$("#load");if(l){l.style.setProperty("--k",k);if(en)$("#loadt").textContent=z&&zh||en}};__p(.04)})()</script>
 
 <div id="title" hidden>
   <div class="ttl"><h1>回声之海</h1><h1 class="refl" aria-hidden="true">回声之海</h1></div>
@@ -27,6 +31,7 @@
     <p>驾着外婆的潜艇，带一头走失的小鲸，去找回散落在海底的五段回声。</p>
     <div class="btns"><button id="go" class="pri">下潜</button><button id="tour" class="sec">随波漂流</button><button id="again" class="sec" hidden>从头开始</button><small id="tnote">有音乐，戴上耳机更好。<br>键盘、鼠标、触屏和手柄都能玩。</small></div>
   </div>
+  <div id="lang" role="group" aria-label="语言"><button data-lang="en" lang="en">English</button><button data-lang="zh" lang="zh-CN">中文</button></div>
 </div>
 
 <div id="hud" hidden>
@@ -72,11 +77,10 @@
 <symbol id="i-prop" viewBox="0 0 40 40"><circle cx="20" cy="20" r="3.200"/><path d="M20 16.800c-3.600-3.600-3.800-9.300 0-12.300 3.800 3 3.600 8.700 0 12.300ZM22.800 21.600c4.900-1.300 9.900 1.300 10.600 6.100-4.500 1.800-9.300-1.200-10.600-6.100ZM17.200 21.600c-1.300 4.900-6.100 7.900-10.600 6.100.7-4.800 5.700-7.400 10.600-6.100Z"/></symbol>
 <symbol id="i-x" viewBox="0 0 32 32"><path d="M8 8l16 16M24 8L8 24"/></symbol>
 </defs></svg>
-<script>window.__p=function(k,t){var l=document.getElementById('load');if(l){l.style.setProperty('--k',k);if(t)document.getElementById('loadt').textContent=t}};__p(.04)</script>
 <!--THREE-->
-<script>__p(.10,'正在注水')</script>
+<script>__p(.10,'Filling the sea','正在注水')</script>
 <!--PACK-->
-<script>__p(.22,'正在叫醒小鱼')</script>
+<script>__p(.22,'Waking the fish','正在叫醒小鱼')</script>
 <!--SRC-->
 </body>
 </html>

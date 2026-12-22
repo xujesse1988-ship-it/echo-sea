@@ -1,4 +1,4 @@
-# 回声之海
+# 回声之海 · Sea of Echoes
 
 一个可以直接打开的三维海底世界。米拉驾驶外婆留下的潜艇“海螺号”，带着走失的小鲸噗噜，去找回散落在海底的五段回声。
 
@@ -15,10 +15,12 @@
 
 进度自动存在浏览器里。
 
+**语言**：支持英文和中文，默认英文。在标题页右上角或设置里切换，选择会保存在浏览器里。也可以在网址后面加 `?lang=zh` 或 `?lang=en` 指定。
+
 ## 目录
 
 - `index.html`：成品，单个文件，包含全部模型、贴图、声音和字体。
-- `src/`：源代码，按文件名里的编号依次拼接，共用一个作用域。`index.tpl.html` 是页面骨架，`style.css` 是样式。
+- `src/`：源代码，按文件名里的编号依次拼接，共用一个作用域。`index.tpl.html` 是页面骨架，`style.css` 是样式，`59-en.js` 是全部英文文案。
 - `bake/`：离线烘焙脚本，用代码生成模型、地形、贴图和布局。
 - `assets/`：烘焙结果。`pack.bin` 和 `pack.json` 是打包后的资源，`font.css` 是只含所需文字的字体子集。
 - `vendor/`：精简后的 three.js r170。
@@ -29,6 +31,12 @@
 
 ```sh
 node build.mjs
+```
+
+改文案时，代码里一律写中文原文，英文写在 `src/59-en.js` 里，以中文原文为键。改了中文，键也要一起改。构建时会自动核对，列出缺少的英文和用不到的条目，也可以单独运行：
+
+```sh
+node bake/lang.mjs
 ```
 
 改了模型或地形，先装依赖，再烘焙对应部分并打包：
@@ -42,18 +50,18 @@ node bake/pack.mjs
 node build.mjs
 ```
 
-页面里新增了汉字时，要用三款字体的原文件重新生成子集，否则新字会用系统字体显示：
+页面里新增了汉字时，要用五款字体的原文件重新生成子集，否则新字会用系统字体显示。前三款给中文用，后两款给英文用：
 
 ```sh
-node bake/fonts.mjs ZCOOLKuaiLe-Regular.ttf ChillRoundM.ttf LXGWMarkerGothic-Regular.ttf
+node bake/fonts.mjs ZCOOLKuaiLe-Regular.ttf ChillRoundM.ttf LXGWMarkerGothic-Regular.ttf SansitaSwashed.ttf Nunito.ttf
 ```
 
-测试用的网址参数：`?dev` 只装载世界，不进标题；`?still` 不自动播放；`?touch` 强制使用触屏界面。
+其他网址参数，测试用：`?dev` 只装载世界，不进标题；`?still` 不自动播放；`?touch` 强制使用触屏界面。
 
 ## 署名
 
 - 乐器采样：Fluid R3 GM SoundFont，Frank Wen，CC BY 3.0。**再次发布时必须保留这条署名**（游戏里的设置页和片尾都有）。
-- 字体：站酷快乐体、寒蝉圆体、霞鹜漫黑，SIL Open Font License 1.1。
+- 字体：站酷快乐体、寒蝉圆体、霞鹜漫黑、Sansita Swashed、Nunito，SIL Open Font License 1.1。
 - 三维引擎：three.js r170，MIT。
 
 故事、模型、配乐和其余音效都是为这个项目用代码做的。

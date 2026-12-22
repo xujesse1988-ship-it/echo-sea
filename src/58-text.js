@@ -46,4 +46,4 @@ const SPECIES = [
   { k: 'riftia', src: 'flora', n: '巨型管虫', a: '热泉的花园', r: '深渊', f: '没有嘴，也没有胃。身体里的细菌把热泉中的硫化氢变成食物，喂饱彼此。', d: 4.6 },
   { k: 'calf', src: 'mesh', n: '噗噜', a: '小岛鲸', r: '你身边', f: '外婆的笔记："岛鲸的孩子生下来只会唱第一句。剩下的，要妈妈一句一句地教。"', d: 5.0, z: .7, own: 1 },
   { k: 'whale', src: 'whale', n: '岛鲸', a: '她', r: '深渊', f: '外婆的笔记里唯一没有写学名的生物。页边只有一行小字："不必证明。去听就好。"', own: 1 }];
-const CREDITS = [['乐器采样', 'Fluid (R3) General MIDI SoundFont，Frank Wen，CC BY 3.0（有改动：截取、转码）'], ['字体', '站酷快乐体、寒蝉圆体、霞鹜漫黑，SIL Open Font License 1.1'], ['图形库', 'three.js，MIT 许可'], ['其余', '模型、贴图、配乐、音效与文字均为本作原创，由代码生成']];
+const CREDITS = [['乐器采样', 'Fluid (R3) General MIDI SoundFont，Frank Wen，CC BY 3.0（有改动：截取、转码）'], ['字体', '站酷快乐体、寒蝉圆体、霞鹜漫黑、Sansita Swashed、Nunito，SIL Open Font License 1.1'], ['图形库', 'three.js，MIT 许可'], ['其余', '模型、贴图、配乐、音效与文字均为本作原创，由代码生成']];

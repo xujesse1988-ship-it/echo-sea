@@ -16,7 +16,7 @@ In.read = function () {
   const gs = navigator.getGamepads ? navigator.getGamepads() : []; for (const g of gs) if (g && g.connected && g.axes.length > 1) { const d = v => abs(v) < .15 ? 0 : v, lx = d(g.axes[0]), ly = d(g.axes[1]), rt = g.buttons[7] ? g.buttons[7].value : 0, lt = g.buttons[6] ? g.buttons[6].value : 0; o.turn += lx + d(g.axes[2] || 0) * .8; o.climb -= (ly + d(g.axes[3] || 0) * .8) * inv; o.thrust += rt - lt * .5; if (g.buttons[1] && g.buttons[1].pressed) o.boost = true; if (g.buttons[5] && g.buttons[5].pressed) o.lift += 1; if (g.buttons[4] && g.buttons[4].pressed) o.lift -= 1; const a = g.buttons[0] && g.buttons[0].pressed; if (a && !this.pa) this.ping = true; this.pa = a; }
   o.turn = clamp(o.turn, -1, 1); o.climb = clamp(o.climb, -1, 1); o.thrust = clamp(o.thrust, -.55, 1); return o;
 };
-const Set_ = Object.assign({ vol: .8, q: 'auto', invert: false, skin: 0 }, store.get('set', {})); // 设置项
+const Set_ = Object.assign({ vol: .8, q: 'auto', invert: false, skin: 0, lang: 'en' }, store.get('set', {})); // 设置项
 
 const P = { pos: V3(8, -2, 122), vel: V3(), yaw: PI, pit: 0, tr: 0, cl: 0, sp: 0, thrust: 0, look: null, bump: 0, cool: 0, boostK: 0, energy: 1, on: true, auto: null, dark: 0, drift: V3() };
 P.step = function (dt, i) {
