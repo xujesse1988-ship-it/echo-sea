@@ -1,0 +1,14 @@
+{
+  "name": "echo-sea",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "回声之海：单文件三维海底探索",
+  "scripts": { "build": "node build.mjs", "pack": "node bake/pack.mjs && node build.mjs" },
+  "devDependencies": {
+    "esbuild": "0.24.0",
+    "meshoptimizer": "1.1.1",
+    "subset-font": "^2.4.0",
+    "three": "0.170.0"
+  }
+}

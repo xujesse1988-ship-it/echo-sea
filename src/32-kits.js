@@ -1,0 +1,26 @@
+// ───────────────────────── 建筑、沉船与道具的材质 ─────────────────────────
+// 每个区域一盏“总开关”：xyz = 亮灯波的中心，w = 已经点亮到多远（米）
+const LITE = { city: { value: V4(84, -76, -152, 0) }, wreck: { value: V4(152, -50, 48, 0) }, none: { value: V4(0, 0, 0, 999) } };
+const KIT_FP = `uniform vec4 uLite;uniform float uGlowK;varying float vRg2;`;
+function kitMat(o = {}) {
+  const city = o.kind == 'city', wood = o.kind == 'wood';
+  return mat({ name: o.name || 'kit', inst: o.inst ?? 1, rawD: 1, side: o.ds ? THREE.DoubleSide : THREE.FrontSide, noflip: 0, uni: { uLite: o.lite || LITE.none, uGlowK: { value: o.glow ?? 1 }, ...(o.uni || {}) }, vp: `varying float vRg2;varying vec3 vW0;${o.vp || ''}`, local: o.local || '', world: `vRg2=seed;vW0=vec3(p*scl);${o.world || ''}`, fp: KIT_FP + 'varying vec3 vW0;' + (o.fp || ''),
+    surf: `float li=step(.93,vX.y),me=smoothstep(.40,.46,vX.y)*(1.-li);vec3 an=pow(abs(N),vec3(3.));an/=an.x+an.y+an.z;vec3 q=vW0;vec3 tx=texture2D(tNoi,P.zy*.21).rgb*an.x+texture2D(tNoi,P.xz*.21).rgb*an.y+texture2D(tNoi,P.xy*.21).rgb*an.z;vec3 ty=texture2D(tNoi,P.zy*.83).rgb*an.x+texture2D(tNoi,P.xz*.83).rgb*an.y+texture2D(tNoi,P.xy*.83).rgb*an.z;alb*=vI.rgb;
+     ${city ? `alb*=mix(1.,.72+.42*tx.g,1.-me);float str=smoothstep(.62,.9,tx.r+.25*(ty.g-.5));alb=mix(alb,alb*vec3(.70,.90,.86),str*.7*(1.-me));float mo=smoothstep(.50,.78,vX.x*.75+tx.b*.35+max(N.y,0.)*.42-.18);vec3 mc=mix(vec3(.10,.27,.19),vec3(.32,.30,.10),smoothstep(.3,.7,ty.r));alb=mix(alb,mc*(.6+.7*ty.b),mo*.78*(1.-li)*(1.-me*.6));alb=mix(alb,vec3(.86,.84,.74),smoothstep(.72,.95,N.y+.3*(tx.r-.5))*.42*(1.-me)*(1.-li));spec=mix(.10,.9,me);gl=mix(16.,34.,me);if(vX.y>.2&&vX.y<.4){spec=.5;gl=30.;}` : ''}
+     ${wood ? `float gr=texture2D(tNoi,vec2(dot(q.xy,vec2(.31,.9)),q.z*.10)).g;alb*=.68+.60*gr;float mo=smoothstep(.55,.80,vX.x*.7+tx.b*.4+max(N.y,0.)*.35-.12);alb=mix(alb,mix(vec3(.16,.24,.12),vec3(.36,.22,.30),smoothstep(.35,.65,tx.r))*(.6+.7*ty.b),mo*.72*(1.-li));alb=mix(alb,alb*1.3+vec3(.04,.04,.03),smoothstep(.75,.95,N.y)*.5);spec=mix(.06,1.1,me);gl=mix(14.,32.,me);` : ''}
+     ${!city && !wood ? `spec=mix(.12,1.1,me);gl=mix(20.,34.,me);alb*=.86+.26*ty.g;` : ''}
+     tq=P.xz*.13+P.y*vec2(.11,.17);${o.surf || ''}`,
+    post: `float d_=distance(P,uLite.xyz);float on=smoothstep(d_-1.,d_+3.,uLite.w);float hs=fract(sin(dot(floor(q*${city ? '.52' : '1.1'}+vRg2*17.),vec3(12.9,78.2,37.7)))*43758.5);float fl=.86+.14*sin(uT*(2.+hs*3.)+hs*40.);vec3 wc=mix(vec3(1.,.64,.24),vec3(1.,.80,.46),hs);float occ=${city ? 'step(.16,hs)' : '1.'};float fr=smoothstep(3.5,0.,abs(uLite.w-d_-1.5))*step(.5,uLite.w)*step(uLite.w,400.);
+     c=mix(c,mix(alb*vec3(.10,.22,.30)*.9+c*.25,wc*(1.7+1.4*fr)*fl*uGlowK,on*occ),li);c+=wc*fr*.10*alb*${city ? '1.' : '0.'};c+=li*wc*pg.a*.5;c+=alb*vec3(.34,.33,.27)*(.35+.65*ao)*(.62+.38*N.y)*(1.-li)*${city ? '.55' : wood ? '.60' : '.55'};c+=vec3(1.,.70,.26)*me*(.05+.22*pow(max(dot(reflect(-V,N),uSun),0.),6.)+.06*max(N.y,0.));${o.post || ''}` });
+}
+const CITYK = ['colA', 'colB', 'arcade', 'towerA', 'towerB', 'houseA', 'houseB', 'tholos', 'stairs', 'aqued', 'wall', 'obel', 'statue', 'armB'], WOODK = ['sternW', 'bowW', 'mastW', 'cannonW', 'barrel_', 'chest'];
+const SAILW = `if(aX.x>.0&&aC.r>.70&&aC.b>.55){P+=vec3(sin(uT*.8+p.y*.5),.3*sin(uT*1.1+p.x*.6),cos(uT*.7+p.y*.4))*.22*aX.x;}`;
+for (const k of [...CITYK, ...WOODK, 'bones', 'mono', 'buoy']) KIT_MAT[k] = 1;
+function buildKits(scene) {
+  const S = A.man.solids || {}, mc = kitMat({ kind: 'city', lite: LITE.city }), mw = kitMat({ kind: 'wood', lite: LITE.wreck, ds: 1, world: SAILW }), M = { bones: kitMat({ surf: 'alb*=.70+.45*tx.g;float mo_=smoothstep(.5,.8,vX.x*.0+tx.b*.7+max(N.y,0.)*.3);alb=mix(alb,vec3(.22,.32,.12)*(.6+.7*ty.b),mo_*.7);' }), mono: kitMat({ lite: LITE.none, fp: 'uniform vec4 uMono[5];', uni: { uMono: MONO }, surf: `alb=vec3(.17,.20,.26)*(.5+.9*vC.r)*(.75+.5*tx.g);alb=mix(alb,vec3(.12,.28,.24),smoothstep(.5,.8,tx.b+N.y*.3)*.5);`, post: `{int mi=int(vI.r*4.+.5);float mk=uMono[mi].w;vec3 gc=uMono[mi].rgb;float up=smoothstep(mk*10.-1.5,mk*10.,vW0.y);c=mix(c,mix(gc*(2.2+.6*sin(uT*1.7+vW0.y*2.)),alb*.35+vec3(.02,.07,.09)*(1.+2.*pg.a),up),li);c+=gc*mk*.05*alb*8.*smoothstep(1.4,.2,abs(vW0.x));}` }), buoy: kitMat({ glow: 1.25 }) };
+  for (const k in S) { if (!KIT_MAT[k]) continue; const L = S[k], n = L.length, big = !['cannonW', 'barrel_', 'buoy', 'chest'].includes(k), m = CITYK.includes(k) ? mc : WOODK.includes(k) ? mw : M[k], f = new Field(k, n, { mat: m, far: k == 'buoy' ? 130 : big ? 175 : 80, lod: k == 'armB' ? 70 : ['sternW', 'bowW'].includes(k) ? 62 : big ? 34 : 18, big: big || k == 'buoy', fade: 6, order: -1 }); L.forEach((t, i) => { _e.set(t[3], t[4], t[5]); _q.setFromEuler(_e); f.set(i, t[0], t[1], t[2], t[6], [_q.x, _q.y, _q.z, _q.w], [t[7], t[8], t[9]], (i * .618) % 1, 1, 1); }); f.add(scene); Fields.push(f); Fields[k] = f; }
+}
+const MONO = { value: arr(5, () => V4(1, .7, .3, 0)) };
+// 单个道具（非实例化）
+const PROP_M = {};
+function prop(k, scene, s = 1, o = {}) { const key = k + (o.key || ''); const m = PROP_M[key] || (PROP_M[key] = kitMat({ name: k, inst: 0, ds: 1, ...o })); const M = new THREE.Mesh(A.mesh(k), m); M.scale.setScalar(s); M.name = k; M.frustumCulled = true; scene.add(M); return M; }
