@@ -15,6 +15,21 @@ const U = {
   uAirS: { value: V3(1, .95, .85) }, uAirA: { value: V3(.5, .7, .95) }, uAirG: { value: V3(.3, .4, .4) }, uAirH: { value: V3(.7, .85, .95) }, uGloA: { value: 0 }, uSil: { value: 0 },
 };
 const GLSL = {};
+// ── 防黑块 ── GLSL 里负数的 pow、零向量的 normalize、atan(0,0) 都是“结果未定义”。电脑上多半没事，手机显卡会算出 NaN（坏值），
+// 只要一个坏像素，经过泛光放大就是一大块黑方块。例如 1.-abs(dot(N,V))，两个单位向量的点积会因为舍入略大于 1，底数就成了负数。
+// 所以着色器一律用 SM 创建：自动换成下面的安全版本，输出前再检查一次。坏值按位判断，因为手机的编译器可能把 isnan 优化掉。
+GLSL.safe = `
+float pow_(float x,float y){return pow(max(x,1e-5),y);}vec3 pow_(vec3 x,vec3 y){return pow(max(x,vec3(1e-5)),y);}
+vec2 norm_(vec2 v){return v*inversesqrt(max(dot(v,v),1e-12));}vec3 norm_(vec3 v){return v*inversesqrt(max(dot(v,v),1e-12));}
+float atan_(float k){return atan(k);}float atan_(float y,float x){return atan(y,abs(x)+abs(y)<1e-6?1e-6:x);}
+bool bad_(vec3 c){float s=c.r+c.g+c.b;return isnan(s)||(floatBitsToUint(s)&0x7f800000u)==0x7f800000u;}
+`;
+// bad：算出坏值时改用的颜色，透明材质用全透明；传 null 则不检查输出
+const SM = ({ bad = 'vec4(0.)', ...o }) => {
+  const fix = s => GLSL.safe + s.replace(/\b(pow|atan)\(/g, '$1_(').replace(/\bnormalize\(/g, 'norm_('); let f = fix(o.fragmentShader);
+  if (bad) { if (!f.includes('void main(){')) throw new Error('SM: no "void main(){" in the fragment shader'); f = f.replace('void main(){', 'void main_(){') + `void main(){main_();vec4 c=gl_FragColor;gl_FragColor=bad_(c.rgb+c.a)?${bad}:vec4(min(vec3(60.),max(vec3(0.),c.rgb)),min(1.,max(0.,c.a)));}`; }
+  return new THREE.ShaderMaterial({ ...o, vertexShader: fix(o.vertexShader), fragmentShader: f });
+};
 GLSL.pars = `
 uniform float uT,uAbove;uniform vec3 uSun;
 vec3 rotQ(vec4 q,vec3 v){return v+2.*cross(q.xyz,cross(q.xyz,v)+q.w*v);}
@@ -26,14 +41,14 @@ GLSL.lut = `uniform sampler2D tLUT;vec3 lut(float d,float r){vec3 t=textureLod(t
 GLSL.ping = `
 uniform vec4 uPing[${NPING}],uPingC[${NPING}];
 /* rgb：波前光圈；a：扫过之后的余辉 */
-vec4 pingAt(vec3 P){vec3 c=vec3(0.);float g=0.;for(int i=0;i<${NPING};i++){float s=uPingC[i].a;if(s<=0.)continue;float d=distance(P,uPing[i].xyz),x=uPing[i].w-d;float on=step(0.,x);
- float f=smoothstep(-.7,0.,x)*exp(-max(x,0.)*1.5)*1.5+on*exp(-x*.15)*pow(.5+.5*cos(x*1.9),7.)*.42;float k=s*exp(-d*.016);c+=uPingC[i].rgb*f*k;g=max(g,on*exp(-x*.050)*s);}return vec4(c,g);}
+vec4 pingAt(vec3 P){vec3 c=vec3(0.);float g=0.;for(int i=0;i<${NPING};i++){float s=uPingC[i].a;if(s<=0.)continue;float d=distance(P,uPing[i].xyz),x=uPing[i].w-d;float on=step(0.,x),y=max(x,0.);
+ float f=smoothstep(-.7,0.,x)*exp(-y*1.5)*1.5+on*exp(-y*.15)*pow(.5+.5*cos(y*1.9),7.)*.42;float k=s*exp(-d*.016);c+=uPingC[i].rgb*f*k;g=max(g,on*exp(-y*.050)*s);}return vec4(c,g);}
 `;
 GLSL.fog = `
 uniform vec3 uFogT,uFogM,uFogB,uFogK,uAirH,uAirS;uniform float uGlow;
 /* 无穷远处的水色：上亮下暗，朝太阳方向有一团光 */
 vec3 waterCol(vec3 rd){float u=rd.y;vec3 c=mix(uFogM,uFogT,smoothstep(.02,1.,u)*.85+.15*smoothstep(-.1,.35,u));c=mix(c,uFogB,smoothstep(.10,-.75,u));float s=max(dot(rd,uSun),0.);return c+uFogT*uGlow*(.22*pow(s,3.)+.55*pow(s,14.));}
-vec3 fogIt(vec3 c,vec3 P){vec3 r=P-cameraPosition;float d=length(r);r/=d;if(uAbove>.5){float f=1.-exp(-d*.00055);return mix(c,uAirH+uAirS*.18*pow(max(dot(r,uSun),0.),6.),f*.9);}vec3 T=exp(-uFogK*d);return c*T+waterCol(r)*(1.-T);}
+vec3 fogIt(vec3 c,vec3 P){vec3 r=P-cameraPosition;float d=max(length(r),1e-3);r/=d;if(uAbove>.5){float f=1.-exp(-d*.00055);return mix(c,uAirH+uAirS*.18*pow(max(dot(r,uSun),0.),6.),f*.9);}vec3 T=exp(-uFogK*d);return c*T+waterCol(r)*(1.-T);}
 `;
 GLSL.lit = `
 uniform sampler2D tCau,tNoi;uniform float uCauK,uRim;uniform vec3 uTintA,uLampC,uAirA,uAirG;uniform vec4 uLamp,uLampD,uPL[${NPL}],uBlob[${NBLOB}];uniform vec3 uPLc[${NPL}],uHole;uniform float uHoleL,uGloA;
@@ -57,7 +72,7 @@ vec3 lit(vec3 P,vec3 N,vec3 V,vec3 alb,float ao,float sun,float sss,float spec,f
  /* 荧光区：成片的发光生物从下往上把石头染亮，青与紫随位置变化 */
  if(uGloA>.01){float h=textureLod(tNoi,P.xz*.013,0.).r;col+=alb*mix(vec3(.04,.60,.80),vec3(.52,.20,.95),smoothstep(.34,.66,h))*uGloA*(.62-.38*N.y)*(.3+.7*ao);}
  /* 艇灯 */
- if(uLamp.w>0.){vec3 l=P-uLamp.xyz;float D=length(l);l/=D;float c=smoothstep(uLampD.w-.04,uLampD.w+.16,dot(l,uLampD.xyz));if(c>0.){float a=c*c*uLamp.w/(1.+D*D*.0065)*exp(-D*.018);col+=(alb+spec*.4*pow(max(dot(reflect(l,N),V),0.),gl*.5+4.))*uLampC*a*(.25+.75*max(dot(N,-l),0.))*mix(.5,1.,ao);}}
+ if(uLamp.w>0.){vec3 l=P-uLamp.xyz;float D=max(length(l),1e-3);l/=D;float c=smoothstep(uLampD.w-.04,uLampD.w+.16,dot(l,uLampD.xyz));if(c>0.){float a=c*c*uLamp.w/(1.+D*D*.0065)*exp(-D*.018);col+=(alb+spec*.4*pow(max(dot(reflect(l,N),V),0.),gl*.5+4.))*uLampC*a*(.25+.75*max(dot(N,-l),0.))*mix(.5,1.,ao);}}
  for(int i=0;i<${NPL};i++){vec4 p=uPL[i];vec3 l=p.xyz-P;float r2=dot(l,l),k=max(1.-r2/(p.w*p.w),0.);if(k>0.){k*=k;col+=alb*uPLc[i]*k*(.30+.70*max(dot(N,l*inversesqrt(r2+1e-4)),0.))*mix(.5,1.,ao);}}
  return col*uTintA;}
 `;
@@ -87,8 +102,8 @@ ${lit ? 'vec3 c=lit(P,N,V,alb,ao,sun,sss,spec,gl,tq);' : 'vec3 c=alb;'}
 if(uAbove<.5)c+=pg.rgb*(.35+alb*1.2);c+=emi;
 ${o.post || ''}
 ${o.nofog ? '' : 'c=fogIt(c,P);'}
-if(uSil>.5)c=mix(vec3(.010,.050,.085),vec3(.05,.20,.27),pow(clamp(1.-abs(dot(N,V)),0.,1.),3.));if(any(isnan(c)))c=waterCol(-V);gl_FragColor=vec4(min(c,vec3(60.)),A);${o.end || ''}}`;
-  const m = new THREE.ShaderMaterial({ vertexShader: vs, fragmentShader: fs, uniforms: { ...U, ...(o.uni || {}) }, side: o.side ?? THREE.FrontSide, transparent: !!o.transparent, depthWrite: o.depthWrite ?? !o.transparent, depthTest: true, blending: o.blending ?? THREE.NormalBlending, defines: o.defs || {} });
+if(uSil>.5)c=mix(vec3(.010,.050,.085),vec3(.05,.20,.27),pow(clamp(1.-abs(dot(N,V)),0.,1.),3.));if(bad_(c))c=waterCol(-V);gl_FragColor=vec4(c,A);${o.end || ''}}`;
+  const m = SM({ bad: o.transparent ? 'vec4(0.)' : 'vec4(uFogM,1.)', vertexShader: vs, fragmentShader: fs, uniforms: { ...U, ...(o.uni || {}) }, side: o.side ?? THREE.FrontSide, transparent: !!o.transparent, depthWrite: o.depthWrite ?? !o.transparent, depthTest: true, blending: o.blending ?? THREE.NormalBlending, defines: o.defs || {} });
   if (o.a2c) m.alphaToCoverage = true; if (o.premul) { m.blending = THREE.CustomBlending; m.blendSrc = THREE.OneFactor; m.blendDst = THREE.OneMinusSrcAlphaFactor; m.blendEquation = THREE.AddEquation; }
   m.name = o.name || 'mat'; return m;
 }

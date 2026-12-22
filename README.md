@@ -39,6 +39,8 @@ node build.mjs
 node bake/lang.mjs
 ```
 
+写着色器时，一律用 `src/05-shader.js` 里的 `SM` 创建材质，不要直接用 `new THREE.ShaderMaterial`，否则构建会报错。手机显卡遇到负数的 `pow`、零向量的 `normalize` 会算出坏值，经过泛光放大就是闪烁的黑方块；`SM` 会自动换成安全的写法，并在输出前再检查一次。
+
 改了模型或地形，先装依赖，再烘焙对应部分并打包：
 
 ```sh

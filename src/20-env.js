@@ -24,7 +24,7 @@ ENV.update = function (cam, dt, snap) {
 let REGIONS = [
   { id: 'coral', name: '珊瑚花园', c: [2, 76], r: 78 }, { id: 'kelp', name: '巨藻森林', c: [-160, 22], r: 74 }, { id: 'wreck', name: '沉船湾', c: [152, 48], r: 78 }, { id: 'city', name: '沉没之城', c: [84, -152], r: 84 }, { id: 'glow', name: '荧光谷', c: [-130, -146], r: 84 }];
 // 背景穹顶：直接取“无穷远水色”
-const dome = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 24), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, depthTest: false, uniforms: { ...U }, vertexShader: `varying vec3 vD;void main(){vD=position;gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*position,1.);gl_Position.z=gl_Position.w*.99999;}`, fragmentShader: `varying vec3 vD;${GLSL.pars}${GLSL.fog}void main(){gl_FragColor=vec4(waterCol(normalize(vD)),1.);}` }));
+const dome = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 24), SM({ bad: 'vec4(uFogM,1.)', side: THREE.BackSide, depthWrite: false, depthTest: false, uniforms: { ...U }, vertexShader: `varying vec3 vD;void main(){vD=position;gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*position,1.);gl_Position.z=gl_Position.w*.99999;}`, fragmentShader: `varying vec3 vD;${GLSL.pars}${GLSL.fog}void main(){gl_FragColor=vec4(waterCol(normalize(vD)),1.);}` }));
 dome.frustumCulled = false; dome.renderOrder = -1000;
 
 // 波浪高度（CPU / GPU 同式）
@@ -34,7 +34,7 @@ GLSL.wave = `float waveY(vec2 p){return ${WAVES.map(([a, b, w, h]) => `${h.toFix
 // 从水下看水面：斯涅尔窗（透过去是天光）+ 窗外全反射（映出深水色）
 const surfUnder = (() => {
   const g = new THREE.PlaneGeometry(1, 1, 92, 92); g.rotateX(PI / 2); const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i) * 2, z = p.getZ(i) * 2, r = hypot(x, z), k = pow(max(abs(x), abs(z)), 1.8) * 320; const m = max(abs(x), abs(z)) || 1; p.setXYZ(i, x / m * k, 0, z / m * k); }
-  const m = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { ...U }, vertexShader: `varying vec3 vP;${GLSL.pars}${GLSL.wave}void main(){vec3 P=position+vec3(cameraPosition.x,0.,cameraPosition.z);P.xz=floor(P.xz*2.+.5)*.5;P.y=waveY(P.xz);vP=P;gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);}`,
+  const m = SM({ bad: 'vec4(uFogT,1.)', side: THREE.DoubleSide, uniforms: { ...U }, vertexShader: `varying vec3 vP;${GLSL.pars}${GLSL.wave}void main(){vec3 P=position+vec3(cameraPosition.x,0.,cameraPosition.z);P.xz=floor(P.xz*2.+.5)*.5;P.y=waveY(P.xz);vP=P;gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);}`,
     fragmentShader: `varying vec3 vP;uniform sampler2D tCau,tNoi;${GLSL.pars}${GLSL.ping}${GLSL.fog}
     vec2 slope(vec2 p){vec2 s=vec2(0.);
       for(int i=0;i<5;i++){float f=float(i);float a=f*2.4+.6;vec2 d=vec2(cos(a),sin(a));float k=.42*pow(1.72,f);vec2 w=(texture2D(tNoi,p*.017*(1.+f*.6)+f*.19).rg-.5)*4.2;float ph=dot(p+w,d)*k+uT*sqrt(k*9.8)*.55;s+=d*cos(ph)*(.115-.012*f);}

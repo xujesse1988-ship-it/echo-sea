@@ -1,7 +1,7 @@
 // ───────────────────────── 后期：体积光 → 泛光 → 合成调色；以及程序化贴图 ─────────────────────────
 const FS = { cam: new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), scene: new THREE.Scene() };
 { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 2, 0, 0, 2], 2)); FS.mesh = new THREE.Mesh(g); FS.mesh.frustumCulled = false; FS.scene.add(FS.mesh); }
-const fsMat = (fs, uni = {}, defs = {}) => new THREE.ShaderMaterial({ vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: 'varying vec2 vUv;' + fs, uniforms: uni, defines: defs, depthTest: false, depthWrite: false });
+const fsMat = (fs, uni = {}, defs = {}, bad = null) => SM({ bad, vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: 'varying vec2 vUv;' + fs, uniforms: uni, defines: defs, depthTest: false, depthWrite: false });
 const blit = (r, m, t) => { FS.mesh.material = m; r.setRenderTarget(t || null); r.render(FS.scene, FS.cam); };
 
 // 无缝噪声：R 大块明暗 / G 笔触 / B 胞格距离 / A 细颗粒
@@ -35,24 +35,26 @@ class Post {
       for(float i=0.;i<N;i++){float q=1.-E*(i+j)/N,t=-log(q)/K,ds=E/(K*q*N);vec3 p=uCam+rd*t;float dep=max(-p.y,0.);vec3 T=exp(-uFogK*t);
        float s=shaft(p);vec3 sl=lut(dep,0.);if(dep>60.&&uHoleL>0.){float hr=distance(p.xz,uHole.xy);float in_=smoothstep(118.,106.,hr)*smoothstep(-88.,-100.,p.y);sl=mix(sl,vec3(.16,.62,.78)*uHoleL*smoothstep(uHole.z+1.,uHole.z-11.,hr)*2.2,in_);s=mix(s,s*.7+.35,in_);}
        S+=sl*vec3(.20,.78,1.)*s*T*ph*uShaft*.0150*ds;
-       if(uLamp.w>0.){vec3 l=p-uLamp.xyz;float D=length(l);float k=smoothstep(uLampD.w-.01,uLampD.w+.10,dot(l/D,uLampD.xyz));S+=uLampC*k*uLamp.w*exp(-D*.05)/(1.+D*D*.03)*T*.0095*ds;}
+       if(uLamp.w>0.){vec3 l=p-uLamp.xyz;float D=max(length(l),1e-3);float k=smoothstep(uLampD.w-.01,uLampD.w+.10,dot(l/D,uLampD.xyz));S+=uLampC*k*uLamp.w*exp(-D*.05)/(1.+D*D*.03)*T*.0095*ds;}
       }
       for(int i=0;i<${NPL};i++){vec4 p=uPL[i];if(uPLc[i].r+uPLc[i].g+uPLc[i].b<=0.)continue;vec3 o=p.xyz-uCam;float b=dot(o,rd),h=sqrt(max(dot(o,o)-b*b,.02)+.12);float a=(atan((L-b)/h)-atan(-b/h))/h;float e=1.-smoothstep(p.w*.2,p.w*1.1,h);S+=uPLc[i]*a*e*.030*exp(-uFogK*max(b,0.));}
-      gl_FragColor=vec4(min(S,vec3(12.)),1.);}`, { ...U, ...pick('tD', 'uIVP', 'uCam', 'uNF', 'uShaft', 'uJit') }, { STEPS: 14 });
+      gl_FragColor=vec4(min(S,vec3(12.)),1.);}`, { ...U, ...pick('tD', 'uIVP', 'uCam', 'uNF', 'uShaft', 'uJit') }, { STEPS: 14 }, 'vec4(0.,0.,0.,1.)');
     this.mVB = fsMat(`uniform sampler2D tV;${DEPTH}uniform vec2 uLow,uDir;void main(){float d0=linD(texture2D(tD,vUv).x);vec3 c=vec3(0.);float w=0.;for(int i=-3;i<=3;i++){vec2 u=vUv+uDir*float(i)/uLow;float d=linD(texture2D(tD,u).x),k=exp(-float(i*i)*.16)/(1.+abs(d-d0)*2.5/(1.+d0*.12));c+=texture2D(tV,u).rgb*k;w+=k;}gl_FragColor=vec4(c/w,1.);}`, { ...pick('tD', 'uNF', 'uLow', 'uIVP', 'uCam'), tV: { value: null }, uDir: { value: V2(1, 0) } });
-    this.mPre = fsMat(`uniform sampler2D tS,tV,tAir;uniform vec2 uLow;uniform vec4 uLine;void main(){float ab=uLine.w>0.?step(uLine.x+uLine.z*(vUv.x-.5),vUv.y):0.;vec3 s=vec3(0.);float w=0.;for(int y=0;y<2;y++)for(int x=0;x<2;x++){vec2 u=vUv+(vec2(x,y)-.5)/uLow*.5;vec3 c=min(ab>.5?texture2D(tAir,u).rgb:texture2D(tS,u).rgb,vec3(40.));float k=1./(1.+max(c.r,max(c.g,c.b)));s+=c*k;w+=k;}s=s/w+texture2D(tV,vUv).rgb*(1.-ab);float l=max(s.r,max(s.g,s.b));gl_FragColor=vec4(s*smoothstep(1.05,3.0,l),1.);}`, { ...pick('tS', 'tAir', 'uLine'), tV: { value: null }, uLow: { value: V2() } });
+    this.mPre = fsMat(`uniform sampler2D tS,tV,tAir;uniform vec2 uLow;uniform vec4 uLine;/* 坏像素到这里为止：不挡住，它会被一级级放大成黑方块 */vec3 tap(vec2 u,float ab){vec3 c=ab>.5?texture2D(tAir,u).rgb:texture2D(tS,u).rgb;return bad_(c)?vec3(0.):clamp(c,0.,40.);}
+     void main(){float ab=uLine.w>0.?step(uLine.x+uLine.z*(vUv.x-.5),vUv.y):0.;vec3 s=vec3(0.);float w=0.;for(int y=0;y<2;y++)for(int x=0;x<2;x++){vec2 u=vUv+(vec2(x,y)-.5)/uLow*.5;vec3 c=tap(u,ab);float k=1./(1.+max(c.r,max(c.g,c.b)));s+=c*k;w+=k;}s=s/w+texture2D(tV,vUv).rgb*(1.-ab);float l=max(s.r,max(s.g,s.b));gl_FragColor=vec4(s*smoothstep(1.05,3.0,l),1.);}`, { ...pick('tS', 'tAir', 'uLine'), tV: { value: null }, uLow: { value: V2() } }, {}, 'vec4(0.,0.,0.,1.)');
     this.mDn = fsMat(`uniform sampler2D tB;uniform vec2 uPx;void main(){vec3 c=texture2D(tB,vUv).rgb*.25;c+=(texture2D(tB,vUv+uPx*vec2(1,1)).rgb+texture2D(tB,vUv+uPx*vec2(-1,1)).rgb+texture2D(tB,vUv+uPx*vec2(1,-1)).rgb+texture2D(tB,vUv+uPx*vec2(-1,-1)).rgb)*.1875;gl_FragColor=vec4(c,1.);}`, { tB: { value: null }, uPx: { value: V2() } });
     this.mUp = fsMat(`uniform sampler2D tB,tA;uniform vec2 uPx;uniform float uK;void main(){vec3 c=vec3(0.);c+=texture2D(tB,vUv+uPx*vec2(-1,1)).rgb+texture2D(tB,vUv+uPx*vec2(1,1)).rgb+texture2D(tB,vUv+uPx*vec2(-1,-1)).rgb+texture2D(tB,vUv+uPx*vec2(1,-1)).rgb;c+=2.*(texture2D(tB,vUv+uPx*vec2(0,1)).rgb+texture2D(tB,vUv+uPx*vec2(0,-1)).rgb+texture2D(tB,vUv+uPx*vec2(1,0)).rgb+texture2D(tB,vUv+uPx*vec2(-1,0)).rgb);c+=4.*texture2D(tB,vUv).rgb;gl_FragColor=vec4(texture2D(tA,vUv).rgb+c/16.*uK,1.);}`, { tB: { value: null }, tA: { value: null }, uPx: { value: V2() }, uK: { value: 1 } });
     this.mFin = fsMat(`uniform sampler2D tS,tV,tB,tAir,tNoi;uniform float uT,uBloom,uExp,uSat,uVig,uAber,uFade,uWob,uFlash,uAsp,uDrops;uniform vec3 uFadeC;uniform vec4 uLine;uniform vec2 uRes;
+     vec3 ok(vec3 c){return bad_(c)?vec3(0.):c;}
      vec3 tone(vec3 x){x*=uExp;/* 保色的肩部压缩：先按亮度压，再轻微按通道压 */float l=max(max(x.r,x.g),x.b);vec3 a=x/(1.+l*.62)*1.10,b=1.-exp(-x*1.05);vec3 c=mix(a,b,.62);return clamp(c,0.,1.);}
      float line(float x){return uLine.x+uLine.z*(x-.5)+uLine.y*(.55*sin(x*uAsp*5.1+uT*1.3)+.30*sin(x*uAsp*11.7-uT*1.9)+.15*sin(x*uAsp*23.+uT*2.7));}
      void main(){vec2 u=vUv,q=u-.5;float under=1.;float ln=9.;if(uLine.w>0.){ln=line(u.x)-u.y;under=smoothstep(-.0012,.0012,ln);}
       vec2 wb=uWob*vec2(sin(u.y*17.+uT*2.1),cos(u.x*15.+uT*1.7))*.0035;
       vec2 us=u+wb;if(uLine.w>0.){us=vec2(u.x,u.y)+vec2(0.,.05*exp(-max(ln,0.)*26.))*step(0.,ln);}
       vec3 c;if(uAber>0.){vec2 o=q*dot(q,q)*uAber;c=vec3(texture2D(tS,us-o).r,texture2D(tS,us).g,texture2D(tS,us+o).b);}else c=texture2D(tS,us).rgb;
-      c+=texture2D(tV,us).rgb;
-      if(uLine.w>0.){vec2 ua=u;float up=max(-ln,0.);ua.y+=.018*exp(-up*60.);vec3 a=texture2D(tAir,ua).rgb;c*=mix(1.,.72,exp(-max(ln,0.)*70.));c+=vec3(.55,.95,1.)*.35*exp(-max(ln,0.)*160.)*step(0.,ln);c=mix(a,c,under);c+=vec3(.85,1.,1.)*exp(-ln*ln*90000.)*.55;}
-      c+=texture2D(tB,us).rgb*uBloom;
+      c=ok(c)+ok(texture2D(tV,us).rgb);
+      if(uLine.w>0.){vec2 ua=u;float up=max(-ln,0.);ua.y+=.018*exp(-up*60.);vec3 a=ok(texture2D(tAir,ua).rgb);c*=mix(1.,.72,exp(-max(ln,0.)*70.));c+=vec3(.55,.95,1.)*.35*exp(-max(ln,0.)*160.)*step(0.,ln);c=mix(a,c,under);c+=vec3(.85,1.,1.)*exp(-ln*ln*90000.)*.55;}
+      c+=ok(texture2D(tB,us).rgb)*uBloom;
       c=mix(c,vec3(.75,.97,1.)*1.6,uFlash);
       float v=1.-uVig*smoothstep(.25,1.05,length(q*vec2(1.,.92))*1.5);c*=v;c=tone(c);
       float l=dot(c,vec3(.25,.62,.13));c=mix(vec3(l),c,uSat);/* 暗部偏靛、亮部偏暖，拉开冷暖 */c+=vec3(-.006,.000,.016)*(1.-smoothstep(.0,.45,l));c*=mix(vec3(1.),vec3(1.025,1.,.965),smoothstep(.5,1.,l));
