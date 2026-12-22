@@ -61,7 +61,7 @@ Story.update = function (dt) {
 };
 // 序章：渔网里的小鲸
 Story.q0 = function (dt) {
-  if (this.t < 2.5) return; if (!this.a0) { this.a0 = 1; this.say('米拉', '海螺号，下潜。外婆，我出发啦。'); UI.hint(TOUCH ? '按住屏幕，朝手指的方向前进' : '按住鼠标左键，朝光标方向前进。也可以用 W A S D', 9); }
+  if (this.t < 2.5) return; if (!this.a0) { this.a0 = 1; this.say('米拉', '海螺号，下潜。外婆，我出发啦。'); UI.hint(TOUCH ? '按住屏幕，朝手指的方向前进' : '按住鼠标左键，朝光标方向前进。也可以用 W A S D，E 上浮、Q 下沉', 9); }
   this.cry = (this.cry || 0) - dt; const d = P.pos.distanceTo(Calf.pos); if (this.cry < 0 && this.t > 7) { this.cry = 6.5; Snd.sfx('cry', { p: Calf.pos }); Calf.call = 1; if (!this.a1) { this.a1 = 1; this.after(1.6, () => { this.say('米拉', '……你听到了吗？有谁在哭。'); UI.hint(TOUCH ? '点右下角的喇叭，喊一声' : '按空格键，用铜喇叭喊一声', 12, 'ping'); }); } }
   const h = Ping.hit('calf0', Calf.pos, 95); if (h) { this.after(.5, () => { Snd.sfx('cry', { p: Calf.pos }); Calf.call = 2; }); if (!this.heard) { this.heard = 1; this.say('米拉', '回声！在那边。'); } if (d < 15) { this.hits = (this.hits || 0) + 1; Calf.nu.t = min(1, this.hits * .30); if (this.hits == 1) this.say('米拉', '是一头小鲸！被旧渔网缠住了。', '米拉', '别怕。再来一下，把网震开！'), UI.toast('渔网松开 1 / 2', '再喊一声'); if (this.hits >= 2) this.free(); } else if (this.heard && d < 34 && !this.a2) { this.a2 = 1; this.say('米拉', '再靠近一点。'); } }
   if (Calf.nu.t && !this.freed) Calf.nu.value = damp(Calf.nu.value, Calf.nu.t, 4, dt); if (d < 12 && !this.a3 && this.heard && !this.hits) { this.a3 = 1; this.say('米拉', '它被网缠住了。喊一声，把网震松。'); }
