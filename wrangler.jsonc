@@ -1,0 +1,31 @@
+{
+  "name": "echo-sea",
+  "main": "./worker/index.js",
+  "compatibility_date": "2026-12-24",
+  "upload_source_maps": true,
+  "assets": {
+    "directory": ".",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*", "/stats"]
+  },
+  "analytics_engine_datasets": [
+    {
+      "binding": "STATS",
+      "dataset": "echo_sea_stats"
+    }
+  ],
+  "analytics": {
+    "binding": "ANALYTICS_SQL"
+  },
+  "observability": {
+    "enabled": true,
+    "logs": {
+      "enabled": true,
+      "head_sampling_rate": 1
+    },
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 0.05
+    }
+  }
+}
