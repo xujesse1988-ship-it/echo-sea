@@ -61,14 +61,16 @@ class Post {
       c=clamp(c,0.,1.);c=mix(c*12.92,1.055*pow(max(c,vec3(.0031308)),vec3(1./2.4))-.055,step(.0031308,c));c+=(texture2D(tNoi,gl_FragCoord.xy/512.+fract(uT*vec2(7.3,3.1))).a-.5)/170.;
       gl_FragColor=vec4(mix(c,uFadeC,uFade),1.);}`, { ...pick('tS', 'tV', 'tB', 'tAir', 'uBloom', 'uExp', 'uSat', 'uVig', 'uAber', 'uFade', 'uFadeC', 'uWob', 'uLine', 'uFlash', 'uAsp', 'uRes', 'uDrops'), uT: U.uT, tNoi: U.tNoi });
   }
+  // 显卡支持的抗锯齿倍数：够 n 的最小一档（不少安卓显卡只有 4 倍，没有 2 倍）；完全不支持就是 0，硬要会黑屏
+  ms(n) { if (!this.sm) { const g = this.r.getContext(); try { this.sm = [...g.getInternalformatParameter(g.RENDERBUFFER, g.RGBA16F, g.SAMPLES)]; } catch (e) { this.sm = [4]; } } const up = this.sm.filter(k => k >= n); return n ? up.length ? min(...up) : max(0, ...this.sm) : 0; }
   size(w, h) { // 像素尺寸（已乘分辨率系数）
     w = max(2, w | 0); h = max(2, h | 0); const key = [w, h, this.q.msaa, this.q.low, this.q.bloom].join(); if (key == this.key) return; this.key = key; this.free();
     const H = THREE.HalfFloatType, T = (a, b, o = {}) => new THREE.WebGLRenderTarget(max(1, a | 0), max(1, b | 0), { type: H, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, ...o });
-    const dt = new THREE.DepthTexture(w, h, THREE.UnsignedIntType); dt.minFilter = dt.magFilter = THREE.NearestFilter; this.S = T(w, h, { samples: this.q.msaa, depthBuffer: true, depthTexture: dt });
+    const dt = new THREE.DepthTexture(w, h, THREE.UnsignedIntType); dt.minFilter = dt.magFilter = THREE.NearestFilter; this.S = T(w, h, { samples: this.ms(this.q.msaa), depthBuffer: true, depthTexture: dt });
     const lw = ceil(w / this.q.low), lh = ceil(h / this.q.low); this.V1 = T(lw, lh); this.V2 = T(lw, lh); this.B = []; let bw = w >> 1, bh = h >> 1; for (let i = 0; i < this.q.bloom; i++) { this.B.push([T(bw, bh), T(bw, bh)]); bw >>= 1; bh >>= 1; if (bw < 4 || bh < 4) break; }
     this.w = w; this.h = h; this.lw = lw; this.lh = lh; PU.uRes.value.set(w, h); PU.uAsp.value = w / h;
   }
-  air() { if (!this.A) this.A = new THREE.WebGLRenderTarget(this.w, this.h, { type: THREE.HalfFloatType, samples: this.q.msaa, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }); return this.A; }
+  air() { if (!this.A) this.A = new THREE.WebGLRenderTarget(this.w, this.h, { type: THREE.HalfFloatType, samples: this.ms(this.q.msaa), minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }); return this.A; }
   dropAir() { if (this.A) { this.A.dispose(); this.A = null; } }
   free() { for (const t of [this.S, this.V1, this.V2, this.A, ...(this.B || []).flat()]) if (t) { t.depthTexture && t.depthTexture.dispose(); t.dispose(); } this.S = this.A = null; }
   // 场景已渲染到 this.S（以及可选的 this.A = 水面以上）

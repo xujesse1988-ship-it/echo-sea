@@ -64,6 +64,10 @@ kbd{font:inherit;font-size:13px;line-height:1}
 #ping kbd{position:absolute;right:100px;top:50%;transform:translateY(-50%);color:var(--foam);text-shadow:var(--sh);white-space:nowrap;font-size:15px}
 #boost{display:none;position:absolute;right:calc(128px + var(--sr));bottom:calc(22px + var(--sb));width:64px;height:64px;border-radius:50%;background:rgba(6,56,82,.5);place-items:center;box-shadow:0 0 0 2px rgba(245,251,248,.65);touch-action:none}#boost svg{width:36px;height:36px}#boost.on{background:rgba(238,95,67,.85)}
 .touch #boost{display:grid}.touch kbd{display:none}
+#tilt,#thr{display:none;position:absolute;left:calc(26px + var(--sl));bottom:calc(26px + var(--sb));border-radius:50%;place-items:center;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#tilt{width:64px;height:64px;background:rgba(6,56,82,.5);box-shadow:0 0 0 2px rgba(245,251,248,.65)}#tilt svg{width:38px;height:38px}
+#thr{width:88px;height:88px;background:rgba(6,56,82,.42);box-shadow:0 0 0 3px rgba(245,251,248,.8)}#thr svg{width:46px;height:46px;stroke-width:3.400}#thr.on{background:rgba(238,95,67,.85)}
+.touch #tilt:not([hidden]){display:grid}.tilt #thr{display:grid}.tilt #tilt{left:calc(128px + var(--sl));bottom:calc(22px + var(--sb));background:rgba(245,251,248,.92);color:var(--ink)}
 #mk{position:absolute;left:0;top:0;opacity:0;transition:opacity .4s;will-change:transform;text-align:center;text-shadow:var(--sh)}
 #mk i{position:absolute;left:-15px;top:-15px;width:30px;height:30px;border-radius:50%;border:2.500px solid var(--brass);box-shadow:0 0 0 1.500px rgba(70,40,0,.25),0 0 12px rgba(255,190,80,.55),inset 0 0 8px rgba(255,200,100,.5)}
 #mk i::after{content:"";position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:var(--brass)}
@@ -120,7 +124,7 @@ body{--th:0px}body:has(#toast.on){--th:var(--tt)}
  #where{left:calc(110px + var(--sl));top:calc(12px + var(--sa));max-width:calc(100vw - 280px)}#where b{font-size:20px}#where span{font-size:14px;margin-top:1px;text-wrap:balance}
  #tools{right:calc(10px + var(--sr));top:calc(10px + var(--sa));gap:4px}#tools button{width:46px;height:46px}#tools kbd{display:none}#pearl{top:calc(64px + var(--sa));right:calc(18px + var(--sr));font-size:16px}
  #echo{top:calc(108px + var(--sa));left:calc(8px + var(--sl));transform:none;gap:0;flex-direction:column}#echo i{width:32px;height:32px}#echo svg{width:25px;height:25px}
- #ping{width:80px;height:80px;right:calc(18px + var(--sr));bottom:calc(22px + var(--sb))}#boost{right:calc(110px + var(--sr))}
+ #ping{width:80px;height:80px;right:calc(18px + var(--sr));bottom:calc(22px + var(--sb))}#boost{right:calc(110px + var(--sr))}#tilt{left:calc(18px + var(--sl));bottom:calc(22px + var(--sb))}#thr{width:80px;height:80px;left:calc(18px + var(--sl));bottom:calc(22px + var(--sb))}.tilt #tilt{left:calc(110px + var(--sl))}
  #cap{bottom:calc(118px + var(--sb))}#hint{bottom:calc(max(218px,118px + var(--ch,0px) + 12px) + var(--sb));font-size:16px}#found{left:calc(50px + var(--sl))}#verse{bottom:calc(max(28vh,118px + var(--ch,0px) + 10px) + var(--sb))}
  .ttl{top:max(9vh,calc(76px + var(--sa)));left:20px}#title h1{font-size:clamp(56px,17.500vw,120px)}.enter{left:20px;right:20px;bottom:calc(4.500vh + var(--sb))}.enter small{margin:4px 0 0}
  #log section{padding:calc(76px + var(--sa)) calc(16px + var(--sr)) calc(16px + var(--sb)) calc(16px + var(--sl))}#log>nav{left:calc(10px + var(--sl));transform:none;gap:0;padding:4px}#log>nav button{padding:0 clamp(9px,2.900vw,16px);font-size:16px}#close{right:calc(10px + var(--sr));top:calc(16px + var(--sa));width:46px;height:46px}
@@ -132,7 +136,7 @@ body{--th:0px}body:has(#toast.on){--th:var(--tt)}
 @media (max-width:520px){
  :root{--z:130px}#where{top:calc(10px + var(--sa));max-width:none;width:calc(100vw - 190px)}#where b{display:flex;align-items:flex-end;min-height:48px;max-width:calc(100vw - 268px);font-size:clamp(17px,5vw,20px)}#where span{margin-top:2px}#timer{top:calc(113px + var(--sa))}#regb b{font-size:clamp(34px,10.500vw,44px)}
 }
-@media (max-width:380px){:root:lang(en) #log>nav button{padding:0 8px;font-size:15px}}
+@media (max-width:380px){:root:lang(en) #log>nav button{padding:0 8px;font-size:15px}#ping,#thr{width:72px;height:72px}#boost{right:calc(98px + var(--sr))}.tilt #tilt{left:calc(98px + var(--sl))}#boost,#tilt{width:56px;height:56px}}
 @media (max-width:820px) and (orientation:landscape){#echo{flex-direction:row;top:calc(12px + var(--sa));left:50%;transform:translateX(-50%)}#where{max-width:calc(100vw - 274px)}#cap{bottom:calc(14px + var(--sb));width:calc(100vw - 368px)}#hint{bottom:calc(max(92px,14px + var(--ch,0px) + 12px) + var(--sb))}.ttl{top:5vh}#title h1{font-size:15vh}#letter{max-height:100%}}
 @media (max-height:520px) and (min-width:821px){#where{max-width:calc(100vw - 340px)}#where b{font-size:21px}#where span{font-size:15px}#cap{bottom:calc(16px + var(--sb));width:min(40em,calc(100vw - 408px))}.enter p{margin-bottom:10px;font-size:16px}.ttl{top:4vh}#title h1{font-size:22vh}}
 /* 横着拿的手机：上下空间很紧 */

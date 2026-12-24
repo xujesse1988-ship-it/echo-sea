@@ -61,7 +61,7 @@ Story.update = function (dt) {
 };
 // 序章：渔网里的小鲸
 Story.q0 = function (dt) {
-  if (this.t < 2.5) return; if (!this.a0) { this.a0 = 1; this.say('米拉', '海螺号，下潜。外婆，我出发啦。'); UI.hint(TOUCH ? '按住屏幕，朝手指的方向前进' : '按住鼠标左键，朝光标方向前进。也可以用 W A S D，E 上浮、Q 下沉', 9); }
+  if (this.t < 2.5) return; if (!this.a0) { this.a0 = 1; this.say('米拉', '海螺号，下潜。外婆，我出发啦。'); store.set('tiltTip', 1); UI.hint(Tilt.on ? '转动手机来转向，左下角按住前进' : Tilt.can ? '按住屏幕，朝手指的方向前进。也可以点左下角，转动手机来开' : TOUCH ? '按住屏幕，朝手指的方向前进' : '按住鼠标左键，朝光标方向前进。也可以用 W A S D，E 上浮、Q 下沉', 9); }
   this.cry = (this.cry || 0) - dt; const d = P.pos.distanceTo(Calf.pos); if (this.cry < 0 && this.t > 7) { this.cry = 6.5; Snd.sfx('cry', { p: Calf.pos }); Calf.call = 1; if (!this.a1) { this.a1 = 1; this.after(1.6, () => { this.tip('米拉', '……你听到了吗？有谁在哭。'); UI.hint(TOUCH ? '点右下角的喇叭，喊一声' : '按空格键，用铜喇叭喊一声', 12, 'ping'); }); } }
   const h = Ping.hit('calf0', Calf.pos, 95); if (h) { this.after(.5, () => { Snd.sfx('cry', { p: Calf.pos }); Calf.call = 2; }); if (!this.heard) { this.heard = 1; this.tip('米拉', '回声！在那边。'); } if (d < 15) { this.hits = (this.hits || 0) + 1; Calf.nu.t = min(1, this.hits * .30); if (this.hits == 1) this.tip('米拉', '是一头小鲸！被旧渔网缠住了。', '米拉', '别怕。再来一下，把网震开！'), UI.toast('渔网松开 1 / 2', '再喊一声'); if (this.hits >= 2) this.free(); } else if (this.heard && d < 34 && !this.a2) { this.a2 = 1; this.tip('米拉', '再靠近一点。'); } }
   if (Calf.nu.t && !this.freed) Calf.nu.value = damp(Calf.nu.value, Calf.nu.t, 4, dt); if (d < 12 && !this.a3 && this.heard && !this.hits) { this.a3 = 1; this.tip('米拉', '它被网缠住了。喊一声，把网震松。'); }
@@ -135,7 +135,7 @@ Story.holeQ = function (dt) {
   // 洋流航道：顺着光丝走，水会推着船跑
   if (App.streams.ride(dt) > .5) this.once('stream', () => UI.hint('顺着光丝走，洋流会推着你跑', 6)); P.drift.add(P.flow);
   // 深渊
-  if (P.pos.y < -58 && P.pos.y > -100 && d < 30 && this.n() == 5) this.once('shaft', () => this.say('米拉', '石壁上全是贝壳。这里以前是海底，更早以前，是一座山。')); if (P.pos.y < -112 && this.n() == 5 && !this.s.done) { this.once('cave', () => { Snd.cue('abyss'); this.after(1.2, () => this.tip('米拉', '……', '米拉', '好大。', '米拉', '那不是山。那是她。')); }); const e = this.eyeW(); if (P.pos.distanceTo(e) < 27) { this.once('sing', () => { this.tip('米拉', '她睡着了。噗噜，去唱给她听。'); UI.hint(TOUCH ? '点喇叭，和噗噜一起唱' : '按空格键，和噗噜一起唱', 20, 'ping'); }); if (Ping.hit('mother', e, 40) && !Cine.on) Finale.play(); } }
+  if (P.pos.y < -58 && P.pos.y > -100 && d < 30 && this.n() == 5) this.once('shaft', () => this.say('米拉', '石壁上全是贝壳。这里以前是海底，更早以前，是一座山。')); if (P.pos.y < -112 && this.n() == 5 && !this.s.done) { this.once('cave', () => { Auto.again(); Snd.cue('abyss'); this.after(1.2, () => this.tip('米拉', '……', '米拉', '好大。', '米拉', '那不是山。那是她。')); }); const e = this.eyeW(); if (P.pos.distanceTo(e) < 27) { this.once('sing', () => { this.tip('米拉', '她睡着了。噗噜，去唱给她听。'); UI.hint(TOUCH ? '点喇叭，和噗噜一起唱' : '按空格键，和噗噜一起唱', 20, 'ping'); }); if (Ping.hit('mother', e, 40) && !Cine.on) Finale.play(); } }
 };
 Story.roam = function () { Deep.free = 1; Deep.beat = .55; Deep.wu.uAwake.value = 1; Deep.wu.uFillW.value = .42; Deep.eyes.forEach(e => e.lid.value = .8); this.wcv = new THREE.CatmullRomCurve3(ringP(40, 196, 62, -30, 10, .06, 77, .55).map(p => V3(...p)), true); this.wu = .2; };
 Story.roamStep = function (dt) { if (!this.wcv) return; this.wu = (this.wu + dt * 4.2 / this.wcv.getLength()) % 1; const W = Deep.whale; this.wcv.getPointAt(this.wu, W.position); this.wcv.getTangentAt(this.wu, _v); W.rotation.set(0, atan2(_v.x, _v.z), .05); Deep.wu.uS.value.y = .32; };

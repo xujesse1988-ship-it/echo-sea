@@ -7,7 +7,7 @@ Cine.step = function (dt, cam) {
   if (this.from && !this.i && !s.cut) { if (this.first) { this.first = false; this.b = this.from.p.distanceTo(cam.position) > 34 ? 1 : 0; if (this.b) UI.dip(); } this.b = min(1, this.b + dt / 1.1); if (this.b < 1) { const e = smooth(0, 1, this.b); cam.position.lerpVectors(this.from.p, _u.copy(cam.position), e); _q.copy(this.from.q).slerp(cam.quaternion, e); cam.quaternion.copy(_q); } }
   if (this.t >= s.d) { this.i++; this.t = 0; this.from = null; if (this.i >= this.L.length) this.stop(); }
 };
-Cine.stop = function () { if (!this.on) return; this.on = false; UI.bars(0); Cam.hand(App.cam); const e = this.end; this.end = null; e && e(); };
+Cine.stop = function () { if (!this.on) return; this.on = false; UI.bars(0); Tilt.zero(); Cam.hand(App.cam); const e = this.end; this.end = null; e && e(); };
 Cine.skip = function () { if (this.on && !this.keep) this.fast = true; };
 // 过场结束后把镜头交还给跟随镜头
 Cam.hand = function (cam) { this.h = { p: cam.position.clone(), q: cam.quaternion.clone(), t: 0, d: 1.5 }; };
