@@ -1,7 +1,9 @@
 // Cloudflare Worker：同域统计上报 (/api/e) + 内置漏斗看板 (/stats, /api/stats)
 // 数据写入 Workers Analytics Engine (env.STATS)，查询通过原生 Analytics SQL binding (env.ANALYTICS_SQL)
 
-const DATASET = 'echo_sea_stats';
+// 与 wrangler.jsonc 里的 dataset 保持一致。v2 起访客编号长期不变、时长按存档累计，与旧数据集 echo_sea_stats 口径不同，不能混用
+const DATASET = 'echo_sea_stats_v2';
+const TZ_HOURS = 8; // 看板按北京时间分天
 const MAX_BODY_BYTES = 2048;
 const ALLOWED_EVENTS = new Set([
   'pv', 'boot_ok', 'boot_fail', 'dive', 'tour', 'free_calf',
@@ -70,10 +72,11 @@ async function handleIngest(request, env, url) {
   const ua = request.headers.get('user-agent') || '';
   const ip = request.headers.get('cf-connecting-ip') || '';
   const country = cleanText(request.cf?.country || request.headers.get('cf-ipcountry') || 'XX', 8).toUpperCase() || 'XX';
-  const day = new Date().toISOString().slice(0, 10);
-  const rawSid = typeof body.sid === 'string' ? body.sid.slice(0, 64) : '';
-  const vidSeed = rawSid ? `s:${rawSid}` : `n:${ip}|${ua.slice(0, 120)}`;
-  const vid = await shortHash(`${vidSeed}|${day}|${env.STATS_KEY || url.hostname}`);
+  // 同一浏览器始终是同一个访客。浏览器不让存编号时退回 IP + UA，这种按天更换，不长期跟踪
+  const rawVid = typeof body.vid === 'string' ? body.vid.slice(0, 64) : '';
+  const vid = await shortHash(rawVid
+    ? `v:${rawVid}`
+    : `n:${ip}|${ua.slice(0, 120)}|${dayKey(Date.now())}|${env.STATS_KEY || url.hostname}`);
 
   const ref = parseReferrerHost(data.ref, url.hostname);
   const device = data.touch === 1 || data.touch === true
@@ -83,13 +86,14 @@ async function handleIngest(request, env, url) {
       : /Mobile|Android|iPhone|iPad|iPod/i.test(ua) ? 'mobile' : 'desktop';
   const lang = data.lang === 'zh' || data.lang === 'en' ? data.lang : '';
   const detail = pickDetail(ev, data);
+  const msg = ev === 'boot_fail' ? cleanMsg(data.msg, 160) : '';
   const [d1, d2, d3] = pickDoubles(ev, data);
 
   if (env.STATS) {
     // writeDataPoint 为非阻塞写入，不拖慢响应
     env.STATS.writeDataPoint({
       indexes: [ev],
-      blobs: [ev, vid, ref, country, device, lang, detail, url.hostname.slice(0, 64)],
+      blobs: [ev, vid, ref, country, device, lang, detail, url.hostname.slice(0, 64), msg],
       doubles: [d1, d2, d3],
     });
   }
@@ -121,13 +125,25 @@ async function handleStatsApi(request, env, url) {
 
   const rawDays = Number(url.searchParams.get('days') || 7);
   const days = [1, 7, 30, 90].includes(rawDays) ? rawDays : 7;
-  const start = new Date(Date.now() - days * 86400_000).toISOString();
+  const now = Date.now(), from = now - days * 86400_000;
+  const start = new Date(from).toISOString();
   const tbl = `events.analyticsEngine.${DATASET}`;
+  // 某个事件按一列分组的访客数。各维度分开查：同一访客可能换过画质，组合后再相加会重复计人
+  const uvBy = (col, ev) => env.ANALYTICS_SQL.query({
+    query: `SELECT ${col} AS k, COUNT(DISTINCT blob2) AS uv
+            FROM ${tbl}
+            WHERE timestamp >= $start AND blob1 = '${ev}'
+            GROUP BY ${col}
+            ORDER BY uv DESC
+            LIMIT 10`,
+    params: { start },
+  });
 
   try {
-    const [eventsRes, dailyRes, refRes, countryRes, bootRes, echoRes, detailRes, finaleRes] = await Promise.all([
+    const [eventsRes, dailyRes, refRes, countryRes, deviceRes, qualityRes, langRes, echoRes, detailRes] = await Promise.all([
       env.ANALYTICS_SQL.query({
-        query: `SELECT blob1 AS event, COUNT(*) AS total, COUNT(DISTINCT blob2) AS uv
+        query: `SELECT blob1 AS event, COUNT(*) AS total, COUNT(DISTINCT blob2) AS uv,
+                       AVG(double1) AS avg1, AVG(double2) AS avg2, AVG(double3) AS avg3
                 FROM ${tbl}
                 WHERE timestamp >= $start
                 GROUP BY blob1
@@ -135,7 +151,7 @@ async function handleStatsApi(request, env, url) {
         params: { start },
       }),
       env.ANALYTICS_SQL.query({
-        query: `SELECT toStartOfInterval(timestamp, INTERVAL '1' DAY) AS day,
+        query: `SELECT toStartOfInterval(timestamp + INTERVAL '${TZ_HOURS}' HOUR, INTERVAL '1' DAY) AS day,
                        COUNT(*) AS pv, COUNT(DISTINCT blob2) AS uv
                 FROM ${tbl}
                 WHERE timestamp >= $start AND blob1 = 'pv'
@@ -162,19 +178,12 @@ async function handleStatsApi(request, env, url) {
                 LIMIT 15`,
         params: { start },
       }),
-      env.ANALYTICS_SQL.query({
-        query: `SELECT blob5 AS device, blob6 AS lang, blob7 AS quality,
-                       COUNT(*) AS total, COUNT(DISTINCT blob2) AS uv,
-                       AVG(double1) AS avg_boot_ms
-                FROM ${tbl}
-                WHERE timestamp >= $start AND blob1 = 'boot_ok'
-                GROUP BY blob5, blob6, blob7
-                LIMIT 50`,
-        params: { start },
-      }),
+      uvBy('blob5', 'boot_ok'),
+      uvBy('blob7', 'boot_ok'),
+      uvBy('blob6', 'dive'), // 新访客启动时总是默认英文，切换语言在这之后，所以语言看开始下潜那一刻
       env.ANALYTICS_SQL.query({
         query: `SELECT blob7 AS region, COUNT(*) AS total, COUNT(DISTINCT blob2) AS uv,
-                       AVG(double1) AS avg_play_s
+                       SUM(double1) AS play_s, SUM(double2) AS timed
                 FROM ${tbl}
                 WHERE timestamp >= $start AND blob1 IN ('echo_1','echo_2','echo_3','echo_4','echo_5')
                 GROUP BY blob7
@@ -183,27 +192,22 @@ async function handleStatsApi(request, env, url) {
         params: { start },
       }),
       env.ANALYTICS_SQL.query({
-        query: `SELECT blob1 AS event, blob7 AS detail, COUNT(*) AS total, COUNT(DISTINCT blob2) AS uv
+        query: `SELECT blob1 AS event, blob7 AS detail, blob9 AS msg, COUNT(*) AS total, COUNT(DISTINCT blob2) AS uv
                 FROM ${tbl}
                 WHERE timestamp >= $start AND blob1 IN ('dive','boot_fail')
-                GROUP BY blob1, blob7
+                GROUP BY blob1, blob7, blob9
                 ORDER BY total DESC
-                LIMIT 20`,
-        params: { start },
-      }),
-      env.ANALYTICS_SQL.query({
-        query: `SELECT COUNT(*) AS total, COUNT(DISTINCT blob2) AS uv,
-                       AVG(double1) AS avg_letters, AVG(double2) AS avg_pearls, AVG(double3) AS avg_species
-                FROM ${tbl}
-                WHERE timestamp >= $start AND blob1 = 'finale_done'`,
+                LIMIT 40`,
         params: { start },
       }),
     ]);
 
     const evMap = Object.create(null);
     for (const r of eventsRes.data || []) {
-      evMap[r.event] = { total: num(r.total), uv: num(r.uv) };
+      evMap[r.event] = { total: num(r.total), uv: num(r.uv), avg: [num(r.avg1), num(r.avg2), num(r.avg3)] };
     }
+    const fin = evMap.finale_done;
+    const dimRows = res => (res.data || []).map(r => ({ key: r.k || 'unknown', uv: num(r.uv) }));
 
     const funnel = FUNNEL_STEPS.map(s => ({
       id: s.id,
@@ -220,41 +224,38 @@ async function handleStatsApi(request, env, url) {
         uv: evMap.pv?.uv || 0,
         bootOk: evMap.boot_ok?.uv || 0,
         bootFail: evMap.boot_fail?.uv || 0,
+        avgBootMs: Math.round(evMap.boot_ok?.avg[0] || 0),
         dive: evMap.dive?.uv || 0,
         tour: evMap.tour?.uv || 0,
         finaleDone: evMap.finale_done?.uv || 0,
       },
       funnel,
-      daily: (dailyRes.data || []).map(r => ({ day: (r.day instanceof Date ? r.day.toISOString() : String(r.day || '')).slice(0, 10), pv: num(r.pv), uv: num(r.uv) })),
+      daily: fillDays(dailyRes.data || [], from, now),
       referrers: (refRes.data || []).map(r => ({ ref: r.ref || 'direct', pv: num(r.pv), uv: num(r.uv) })),
       countries: (countryRes.data || []).map(r => ({ country: r.country || 'XX', pv: num(r.pv), uv: num(r.uv) })),
-      bootBreakdown: (bootRes.data || []).map(r => ({
-        device: r.device || 'unknown',
-        lang: r.lang || 'unknown',
-        quality: r.quality || 'unknown',
-        total: num(r.total),
-        uv: num(r.uv),
-        avgBootMs: Math.round(num(r.avg_boot_ms)),
-      })),
+      devices: dimRows(deviceRes),
+      qualities: dimRows(qualityRes),
+      languages: dimRows(langRes),
       echoes: (echoRes.data || []).map(r => ({
         region: r.region || 'unknown',
         total: num(r.total),
         uv: num(r.uv),
-        avgPlayS: Math.round(num(r.avg_play_s)),
+        avgPlayS: num(r.timed) ? Math.round(num(r.play_s) / num(r.timed)) : null, // 旧存档没有时长，不计入平均
       })),
       details: (detailRes.data || []).map(r => ({
         event: r.event,
         detail: r.detail || 'unknown',
+        msg: r.msg || '',
         total: num(r.total),
         uv: num(r.uv),
       })),
-      finale: (finaleRes.data && finaleRes.data[0]) ? {
-        total: num(finaleRes.data[0].total),
-        uv: num(finaleRes.data[0].uv),
-        avgLetters: round1(num(finaleRes.data[0].avg_letters)),
-        avgPearls: round1(num(finaleRes.data[0].avg_pearls)),
-        avgSpecies: round1(num(finaleRes.data[0].avg_species)),
-      } : { total: 0, uv: 0, avgLetters: 0, avgPearls: 0, avgSpecies: 0 },
+      finale: {
+        total: fin?.total || 0,
+        uv: fin?.uv || 0,
+        avgLetters: round1(fin?.avg[0] || 0),
+        avgPearls: round1(fin?.avg[1] || 0),
+        avgSpecies: round1(fin?.avg[2] || 0),
+      },
     }, { headers: NO_STORE });
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
@@ -333,6 +334,28 @@ function cleanText(v, maxLen) {
   return String(v || '').replace(/[^a-zA-Z0-9._-]/g, '').slice(0, maxLen);
 }
 
+// 报错原文：去掉控制字符，保留可读内容（看板输出时会转义）
+function cleanMsg(v, maxLen) {
+  return typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, maxLen) : '';
+}
+
+// 毫秒时间戳 → 看板时区里的日期 YYYY-MM-DD
+function dayKey(ms) {
+  return new Date(ms + TZ_HOURS * 3600_000).toISOString().slice(0, 10);
+}
+
+// 补齐没有访问的日期，免得趋势图把隔开的两天画在一起
+function fillDays(rows, from, now) {
+  const got = new Map(rows.map(r => [(r.day instanceof Date ? r.day.toISOString() : String(r.day || '')).slice(0, 10), r]));
+  const out = [], last = dayKey(now);
+  for (let t = from; ; t += 86400_000) {
+    const day = dayKey(t), r = got.get(day);
+    if (day > last) break;
+    out.push({ day, pv: num(r?.pv), uv: num(r?.uv) });
+  }
+  return out;
+}
+
 function pickDetail(ev, d) {
   if (ev === 'dive') return cleanText(d.mode, 24);
   if (ev === 'tour') return 'tour';
@@ -345,7 +368,7 @@ function pickDetail(ev, d) {
 function pickDoubles(ev, d) {
   const pos = v => (typeof v === 'number' && Number.isFinite(v) && v >= 0 && v < 1e7 ? v : 0);
   if (ev === 'boot_ok') return [pos(d.boot_ms), d.has_save ? 1 : 0, 0];
-  if (ev === 'free_calf' || ev === 'finale_start' || ev.startsWith('echo_')) return [pos(d.play_s), 0, 0];
+  if (ev === 'free_calf' || ev === 'finale_start' || ev.startsWith('echo_')) return [pos(d.play_s), typeof d.play_s === 'number' ? 1 : 0, 0]; // 第二位：有没有时长
   if (ev === 'finale_done') return [pos(d.letters), pos(d.pearls), pos(d.species)];
   return [1, 0, 0];
 }
@@ -415,6 +438,7 @@ td.r,th.r{text-align:right;font-variant-numeric:tabular-nums}
 .bcol{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0}
 .bbar{width:100%;background:linear-gradient(180deg,var(--cyan),#196694);border-radius:4px 4px 0 0;min-height:2px}
 .blbl{font-size:10px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.grid>.box{min-width:0}.bars.many{gap:1px}.bars.many .blbl{overflow:visible}.bbar.zero{background:var(--line)}
 .empty{text-align:center;padding:36px 16px;color:var(--mut)}
 [hidden]{display:none!important}
 </style>
@@ -447,8 +471,8 @@ td.r,th.r{text-align:right;font-variant-numeric:tabular-nums}
       <div class="cards" id="cards"></div>
       <div class="box"><h3>游玩漏斗（按独立访客 UV）<small id="fsub"></small></h3><div id="funnel"></div></div>
       <div class="grid">
-        <div class="box"><h3>五片海域回声对比<small>UV / 平均耗时</small></h3><div id="echoes"></div></div>
-        <div class="box"><h3>每日访问趋势<small>柱高 = UV，悬停看 PV</small></h3><div id="daily"></div></div>
+        <div class="box"><h3>五片海域回声对比<small>UV / 找回时平均已玩多久</small></h3><div id="echoes"></div></div>
+        <div class="box"><h3>每日访问趋势<small>柱高 = UV，悬停看 PV · 北京时间</small></h3><div id="daily"></div></div>
       </div>
       <div class="grid">
         <div class="box"><h3>来源域名 Top 15</h3><div id="refs"></div></div>
@@ -464,39 +488,39 @@ td.r,th.r{text-align:right;font-variant-numeric:tabular-nums}
 <script>
 const $=s=>document.querySelector(s),REG={coral:'珊瑚花园',kelp:'巨藻森林',wreck:'沉船湾',city:'沉没之城',glow:'荧光谷'};
 const MODE={new:'新开局',resume:'继续下潜',restart:'从头开始',from_tour:'漂流接管',webgl2:'不支持 WebGL2',stream:'不支持解压流',error:'运行时异常'};
-let days=7,key=sessionStorage.getItem('echo_stats_key')||'';
+let days=7,seq=0,key=sessionStorage.getItem('echo_stats_key')||'';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pct=(a,b)=>b?((a/b)*100).toFixed(1)+'%':'—';
 const dur=s=>s>=60?Math.floor(s/60)+'分'+(s%60)+'秒':s+'秒';
 
 async function load(){
+  const my=++seq; // 只认最后一次请求，先发后到的结果丢掉
   if(!key){$('#auth').hidden=false;$('#app').hidden=true;return;}
   $('#auth').hidden=true;$('#app').hidden=false;$('#msg').hidden=false;$('#msg').textContent='正在查询 Cloudflare Analytics Engine…';$('#main').hidden=true;
   try{
     const r=await fetch('/api/stats?days='+days,{headers:{'X-Stats-Key':key}});
     const j=await r.json();
+    if(my!==seq)return;
     if(r.status===401){sessionStorage.removeItem('echo_stats_key');key='';$('#auth').hidden=false;$('#app').hidden=true;$('#aerr').textContent='密码不正确，请重试';return;}
     if(!r.ok){$('#msg').textContent=j.message||j.error||('查询失败 HTTP '+r.status);return;}
     $('#meta').textContent='Cloudflare Workers Analytics Engine · 更新于 '+new Date(j.generatedAt).toLocaleString();
     if(j.empty){$('#msg').textContent='暂无统计数据：数据集会在首批线上访客进入 echo-sea.backfromthe.top 后自动创建。';return;}
     $('#msg').hidden=true;$('#main').hidden=false;render(j);
-  }catch(e){$('#msg').textContent='网络异常：'+e.message;}
+  }catch(e){if(my===seq)$('#msg').textContent='网络异常：'+e.message;}
 }
 
 function render(j){
   const s=j.summary,bootTot=s.bootOk+s.bootFail;
-  let bSum=0,bCnt=0;for(const x of j.bootBreakdown){bSum+=x.avgBootMs*x.total;bCnt+=x.total;}
-  const avgBoot=bCnt?Math.round(bSum/bCnt):0;
   $('#cards').innerHTML=[
     ['访问量 PV',s.pv,'独立访客 UV '+s.uv],
     ['3D 启动成功',s.bootOk,'成功率 '+pct(s.bootOk,bootTot)+(s.bootFail?'（失败 '+s.bootFail+'）':'')],
     ['开始下潜 UV',s.dive,'占启动 '+pct(s.dive,s.bootOk)+(s.tour?' · 漂流 '+s.tour:'')],
     ['完整通关 UV',s.finaleDone,'占下潜 '+pct(s.finaleDone,s.dive)],
-    ['平均加载耗时',avgBoot?(avgBoot/1000).toFixed(1)+'s':'—','从打开到标题页出现'],
+    ['平均加载耗时',s.avgBootMs?(s.avgBootMs/1000).toFixed(1)+'s':'—','从打开到标题页出现'],
   ].map(([k,v,sub])=>'<div class="card"><div class="k">'+k+'</div><div class="v">'+v+'</div><div class="s">'+sub+'</div></div>').join('');
 
   const topUv=Math.max(1,...j.funnel.map(x=>x.uv));
-  $('#fsub').textContent='步间转化 / 相对首步转化';
+  $('#fsub').textContent='步间转化 / 相对首步转化 · 只算所选时间内发生的步骤';
   $('#funnel').innerHTML=j.funnel.map((x,i)=>{
     const prev=i?j.funnel[i-1].uv:x.uv;
     const stepP=i?pct(x.uv,prev):'100%';
@@ -505,23 +529,23 @@ function render(j){
   }).join('');
 
   const eMax=Math.max(1,...j.echoes.map(x=>x.uv));
-  $('#echoes').innerHTML=j.echoes.length?j.echoes.map(x=>'<div class="frow"><div>'+esc(REG[x.region]||x.region)+'</div><div class="track"><div class="fill gold" style="width:'+(x.uv/eMax*100).toFixed(1)+'%"></div></div><div class="num"><b>'+x.uv+'</b> · '+dur(x.avgPlayS)+'</div></div>').join(''):'<div class="empty">暂无回声记录</div>';
+  $('#echoes').innerHTML=j.echoes.length?j.echoes.map(x=>'<div class="frow"><div>'+esc(REG[x.region]||x.region)+'</div><div class="track"><div class="fill gold" style="width:'+(x.uv/eMax*100).toFixed(1)+'%"></div></div><div class="num"><b>'+x.uv+'</b> · '+(x.avgPlayS==null?'—':dur(x.avgPlayS))+'</div></div>').join(''):'<div class="empty">暂无回声记录</div>';
 
-  if(j.daily.length){
-    const dMax=Math.max(1,...j.daily.map(x=>x.uv));
-    $('#daily').innerHTML='<div class="bars">'+j.daily.map(x=>'<div class="bcol" title="'+esc(x.day)+'  UV:'+x.uv+'  PV:'+x.pv+'"><div class="bbar" style="height:'+Math.max(3,Math.round(x.uv/dMax*96))+'px"></div><div class="blbl">'+esc(x.day.slice(5))+'</div></div>').join('')+'</div>';
+  if(j.daily.some(x=>x.pv)){
+    const n=j.daily.length,every=Math.ceil(n/8),dMax=Math.max(1,...j.daily.map(x=>x.uv));
+    $('#daily').innerHTML='<div class="bars'+(n>31?' many':'')+'">'+j.daily.map((x,i)=>'<div class="bcol" title="'+esc(x.day)+'  UV:'+x.uv+'  PV:'+x.pv+'"><div class="bbar'+(x.uv?'':' zero')+'" style="height:'+(x.uv?Math.max(4,Math.round(x.uv/dMax*96)):2)+'px"></div><div class="blbl">'+(i%every?'&nbsp;':esc(x.day.slice(5)))+'</div></div>').join('')+'</div>';
   }else $('#daily').innerHTML='<div class="empty">暂无趋势数据</div>';
 
   const tbl=(rows,k,empty)=>rows.length?'<table><tr><th>项目</th><th class="r">UV</th><th class="r">PV</th></tr>'+rows.map(r=>'<tr><td>'+esc(r[k])+'</td><td class="r">'+r.uv+'</td><td class="r">'+r.pv+'</td></tr>').join('')+'</table>':'<div class="empty">'+empty+'</div>';
   $('#refs').innerHTML=tbl(j.referrers,'ref','暂无来源数据');
   $('#ctry').innerHTML=tbl(j.countries,'country','暂无地区数据');
 
-  const agg=(prop,map)=>{const m={};for(const x of j.bootBreakdown){const k=map[x[prop]]||x[prop];m[k]=(m[k]||0)+x.uv;}return Object.entries(m).sort((a,b)=>b[1]-a[1]);};
+  const dim=(rows,map)=>rows.map(x=>[map[x.key]||x.key,x.uv]);
   const mini=(title,arr)=>'<p style="margin:6px 0 4px;color:var(--mut);font-size:12px">'+title+'</p>'+(arr.length?'<table>'+arr.map(([k,v])=>'<tr><td>'+esc(k)+'</td><td class="r">'+v+'</td></tr>').join('')+'</table>':'<div class="sub">暂无</div>');
-  $('#env').innerHTML=mini('设备类型',agg('device',{desktop:'桌面端',mobile:'移动端 / 触屏'}))+mini('界面语言',agg('lang',{en:'English',zh:'中文'}))+mini('自动画质档位',agg('quality',{high:'高画质',mid:'中画质',low:'低画质',lite:'极简画质'}));
+  $('#env').innerHTML=mini('设备类型',dim(j.devices,{desktop:'桌面端',mobile:'移动端 / 触屏'}))+mini('界面语言（开始下潜时）',dim(j.languages,{en:'English',zh:'中文'}))+mini('自动画质档位',dim(j.qualities,{high:'高画质',mid:'中画质',low:'低画质',lite:'极简画质'}));
 
   const dives=j.details.filter(x=>x.event==='dive').map(x=>[MODE[x.detail]||x.detail,x.total+' 次（'+x.uv+' 人）']);
-  const fails=j.details.filter(x=>x.event==='boot_fail').map(x=>[MODE[x.detail]||x.detail,x.total+' 次（'+x.uv+' 人）']);
+  const fails=j.details.filter(x=>x.event==='boot_fail').map(x=>[(MODE[x.detail]||x.detail)+(x.msg?'：'+x.msg:''),x.total+' 次（'+x.uv+' 人）']);
   const fin=j.finale;
   $('#extra').innerHTML=mini('下潜方式',dives)+mini('启动失败原因',fails)+mini('通关玩家平均收集',fin.uv?[['漂流瓶（共 8 封）',fin.avgLetters],['珍珠',fin.avgPearls],['生物图鉴（共 29 种）',fin.avgSpecies]]:[]);
 }

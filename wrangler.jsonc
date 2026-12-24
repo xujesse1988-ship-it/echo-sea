@@ -11,7 +11,7 @@
   "analytics_engine_datasets": [
     {
       "binding": "STATS",
-      "dataset": "echo_sea_stats"
+      "dataset": "echo_sea_stats_v2"
     }
   ],
   "analytics": {
