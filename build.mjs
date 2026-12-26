@@ -9,5 +9,5 @@ for (const f of src) if (f != '05-shader.js' && /new THREE\.\w*ShaderMaterial/.t
 // 用 IIFE 包住源码而非裸块 { ... }：Safari / iOS < 17.4 会把全局裸块里的 function 声明提升到全局作用域，访问不到块内的 const
 put('<!--SRC-->', `<script>\n(() => {\n${src.map(f => esc(R('src/' + f))).join('\n')}\n})();\n</script>`);
 put('<!--THREE-->', `<script>/* three.js r170 | MIT License | Copyright 2010-2024 Three.js Authors */\n${esc(R('vendor/three.iife.js'))}</script>`);
-put('<!--PACK-->', `<script type="application/json" id="pack-man">${R('assets/pack.json').replace(/</g, '\\u003c')}</script>\n<script type="text/plain" id="pack">${fs.readFileSync(D + '/assets/pack.bin').toString('base64')}</script>`);
+put('<!--PACK-->', `<script type="application/json" id="pho-old">${fs.existsSync(D + '/assets/photos.json') ? R('assets/photos.json') : '{}'}</script>\n<script type="application/json" id="pack-man">${R('assets/pack.json').replace(/</g, '\\u003c')}</script>\n<script type="text/plain" id="pack">${fs.readFileSync(D + '/assets/pack.bin').toString('base64')}</script>`);
 const out = process.argv[2] || path.join(D, 'index.html'); fs.writeFileSync(out, h); const lang = check(); if (lang.bad.length) console.warn(`翻译有 ${lang.bad.length} 处要补：\n${lang.bad.join('\n')}`); console.log(path.relative(process.cwd(), out), (Buffer.byteLength(h) / 1048576).toFixed(2) + 'MB', src.length, '个源文件');

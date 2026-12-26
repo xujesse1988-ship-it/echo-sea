@@ -2,7 +2,7 @@
 import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url';
 const D = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), han = /[\u4e00-\u9fff？]/;
 // 玩家看不到的（控制台信息、参数），以及语言自己的名字
-const SKIP = new Set(['缺少资源 ', '缺少网格 ', '采样解码失败', '没有声音设备', '音效', '预编译', '零一两三四', '键', '中文']);
+const SKIP = new Set(['缺少资源 ', '缺少网格 ', '采样解码失败', '没有声音设备', '音效', '预编译', '零一两三四', '零一两三四五六七', '键', '中文']);
 // 从代码里取出所有字符串；模板字符串里的 ${} 会继续往里找，直接写在模板里的中文单独记下
 function strings(s, out) {
   let i = 0, last = ''; const n = s.length, line = p => s.slice(0, p).split('\n').length;

@@ -19,7 +19,7 @@ const KIND = {
   crab: { local: `if(aX.x>0.)p.y+=max(0.,sin(uS.x*3.+aX.y*18.+sign(p.x)*1.5))*.07*aX.x*uS.y;`, surf: `spec=.5;gl=30.;tq=vL.xz*3.;`, post: HERO_FILL },
 };
 function creature(k, scene, s = 1) {
-  const K0 = KIND[k], K = K0.same ? KIND[K0.same] : K0, u = { value: V4(R0() * 20, 1, 0, 0) }, uni = { uS: u, ...(K.uni ? K.uni() : {}) }, m = mat({ name: k, side: THREE.DoubleSide, noflip: 0, uni, vp: 'uniform vec4 uS;', fp: 'uniform vec4 uS;' + (K.fp || ''), local: K.local, surf: K.surf, post: K.post }), M = new THREE.Mesh(A.mesh(k), m); M.scale.setScalar(s); M.S = u.value; M.uni = uni; M.kind = k; M.frustumCulled = false; M.rotation.order = 'YXZ'; M.name = k; scene.add(M); return M;
+  const K0 = KIND[k], K = K0.same ? KIND[K0.same] : K0, u = { value: V4(R0() * 20, 1, 0, 0) }, uni = { uS: u, ...(K.uni ? K.uni() : {}) }, m = mat({ name: k, side: THREE.DoubleSide, noflip: 0, uni, vp: 'uniform vec4 uS;', fp: 'uniform vec4 uS;' + (K.fp || ''), local: K.local, surf: K.surf, post: K.post, ...(K.o || {}) }), M = new THREE.Mesh(A.mesh(K.mesh || k), m); M.scale.setScalar(s); M.S = u.value; M.uni = uni; M.kind = k; M.frustumCulled = false; M.rotation.order = 'YXZ'; M.name = k; scene.add(M); return M;
 }
 // 沿闭合路线巡游的动物
 const Animals = [];

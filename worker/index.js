@@ -9,6 +9,7 @@ const ALLOWED_EVENTS = new Set([
   'pv', 'boot_ok', 'boot_fail', 'dive', 'tour', 'free_calf',
   'echo_1', 'echo_2', 'echo_3', 'echo_4', 'echo_5',
   'finale_start', 'finale_done',
+  'road_start', 'road_house', 'road_lamp_1', 'road_lamp_2', 'road_lamp_3', 'road_done', 'photo',
 ]);
 
 const FUNNEL_STEPS = [
@@ -22,7 +23,13 @@ const FUNNEL_STEPS = [
   { id: 'echo_4', label: '找回第 4 段回声' },
   { id: 'echo_5', label: '找回第 5 段回声' },
   { id: 'finale_start', label: '潜入蓝洞触发结局' },
-  { id: 'finale_done', label: '看完结局正式通关' },
+  { id: 'finale_done', label: '看完第一章结局' },
+  { id: 'road_start', label: '第二章「鲸路」开篇' },
+  { id: 'road_house', label: '找到泡泡屋' },
+  { id: 'road_lamp_1', label: '点亮第 1 盏歌灯' },
+  { id: 'road_lamp_2', label: '点亮第 2 盏歌灯' },
+  { id: 'road_lamp_3', label: '点亮第 3 盏歌灯' },
+  { id: 'road_done', label: '看完「鲸路」结局' },
 ];
 
 const NO_STORE = { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow' };
@@ -139,15 +146,33 @@ async function handleStatsApi(request, env, url) {
     params: { start },
   });
 
+  // 一组事件按细项（海域、照片）分组：多少人做过，做到时平均已玩多久
+  const byDetail = events => env.ANALYTICS_SQL.query({
+    query: `SELECT blob7 AS region, COUNT(*) AS total, COUNT(DISTINCT blob2) AS uv,
+                   SUM(double1) AS play_s, SUM(double2) AS timed
+            FROM ${tbl}
+            WHERE timestamp >= $start AND blob1 IN (${events.map(e => `'${e}'`).join(',')})
+            GROUP BY blob7
+            ORDER BY uv DESC
+            LIMIT 10`,
+    params: { start },
+  });
+  const detailRows = res => (res.data || []).map(r => ({
+    region: r.region || 'unknown',
+    total: num(r.total),
+    uv: num(r.uv),
+    avgPlayS: num(r.timed) ? Math.round(num(r.play_s) / num(r.timed)) : null, // 旧存档没有时长，不计入平均
+  }));
+
   try {
-    const [eventsRes, dailyRes, refRes, countryRes, deviceRes, qualityRes, langRes, echoRes, detailRes] = await Promise.all([
+    const [eventsRes, dailyRes, refRes, countryRes, deviceRes, qualityRes, langRes, echoRes, lampRes, photoRes, detailRes] = await Promise.all([
       env.ANALYTICS_SQL.query({
         query: `SELECT blob1 AS event, COUNT(*) AS total, COUNT(DISTINCT blob2) AS uv,
                        AVG(double1) AS avg1, AVG(double2) AS avg2, AVG(double3) AS avg3
                 FROM ${tbl}
                 WHERE timestamp >= $start
                 GROUP BY blob1
-                LIMIT 30`,
+                LIMIT 50`,
         params: { start },
       }),
       env.ANALYTICS_SQL.query({
@@ -181,16 +206,9 @@ async function handleStatsApi(request, env, url) {
       uvBy('blob5', 'boot_ok'),
       uvBy('blob7', 'boot_ok'),
       uvBy('blob6', 'dive'), // 新访客启动时总是默认英文，切换语言在这之后，所以语言看开始下潜那一刻
-      env.ANALYTICS_SQL.query({
-        query: `SELECT blob7 AS region, COUNT(*) AS total, COUNT(DISTINCT blob2) AS uv,
-                       SUM(double1) AS play_s, SUM(double2) AS timed
-                FROM ${tbl}
-                WHERE timestamp >= $start AND blob1 IN ('echo_1','echo_2','echo_3','echo_4','echo_5')
-                GROUP BY blob7
-                ORDER BY uv DESC
-                LIMIT 10`,
-        params: { start },
-      }),
+      byDetail(['echo_1', 'echo_2', 'echo_3', 'echo_4', 'echo_5']),
+      byDetail(['road_lamp_1', 'road_lamp_2', 'road_lamp_3']),
+      byDetail(['photo']),
       env.ANALYTICS_SQL.query({
         query: `SELECT blob1 AS event, blob7 AS detail, blob9 AS msg, COUNT(*) AS total, COUNT(DISTINCT blob2) AS uv
                 FROM ${tbl}
@@ -228,6 +246,7 @@ async function handleStatsApi(request, env, url) {
         dive: evMap.dive?.uv || 0,
         tour: evMap.tour?.uv || 0,
         finaleDone: evMap.finale_done?.uv || 0,
+        roadDone: evMap.road_done?.uv || 0,
       },
       funnel,
       daily: fillDays(dailyRes.data || [], from, now),
@@ -236,12 +255,9 @@ async function handleStatsApi(request, env, url) {
       devices: dimRows(deviceRes),
       qualities: dimRows(qualityRes),
       languages: dimRows(langRes),
-      echoes: (echoRes.data || []).map(r => ({
-        region: r.region || 'unknown',
-        total: num(r.total),
-        uv: num(r.uv),
-        avgPlayS: num(r.timed) ? Math.round(num(r.play_s) / num(r.timed)) : null, // 旧存档没有时长，不计入平均
-      })),
+      echoes: detailRows(echoRes),
+      lamps: detailRows(lampRes),
+      photos: detailRows(photoRes),
       details: (detailRes.data || []).map(r => ({
         event: r.event,
         detail: r.detail || 'unknown',
@@ -362,13 +378,16 @@ function pickDetail(ev, d) {
   if (ev === 'boot_ok') return cleanText(d.quality, 16);
   if (ev === 'boot_fail') return cleanText(d.reason, 24);
   if (ev.startsWith('echo_')) return cleanText(d.echo, 24);
+  if (ev.startsWith('road_lamp_')) return cleanText(d.lamp, 24);
+  if (ev === 'photo') return cleanText(d.photo, 24);
   return '';
 }
 
 function pickDoubles(ev, d) {
   const pos = v => (typeof v === 'number' && Number.isFinite(v) && v >= 0 && v < 1e7 ? v : 0);
   if (ev === 'boot_ok') return [pos(d.boot_ms), d.has_save ? 1 : 0, 0];
-  if (ev === 'free_calf' || ev === 'finale_start' || ev.startsWith('echo_')) return [pos(d.play_s), typeof d.play_s === 'number' ? 1 : 0, 0]; // 第二位：有没有时长
+  if (ev === 'free_calf' || ev === 'finale_start' || ev.startsWith('echo_') || ev.startsWith('road_')) return [pos(d.play_s), typeof d.play_s === 'number' ? 1 : 0, 0]; // 第二位：有没有时长
+  if (ev === 'photo') return [pos(d.play_s), typeof d.play_s === 'number' ? 1 : 0, pos(d.n)]; // 第三位：这是第几张
   if (ev === 'finale_done') return [pos(d.letters), pos(d.pearls), pos(d.species)];
   return [1, 0, 0];
 }
@@ -428,7 +447,7 @@ button.on{background:#124468;border-color:var(--acc);color:var(--acc)}
 .track{background:#071f31;height:20px;border-radius:6px;overflow:hidden}
 .fill{height:100%;background:linear-gradient(90deg,#2d9fd8,var(--cyan));border-radius:6px;min-width:2px}
 .fill.gold{background:linear-gradient(90deg,#e09b3d,var(--acc))}
-.num{text-align:right;font-variant-numeric:tabular-nums;color:var(--mut)}
+.num{text-align:right;font-variant-numeric:tabular-nums;color:var(--mut);white-space:nowrap}
 .num b{color:var(--txt)}
 table{width:100%;border-collapse:collapse;font-size:13px}
 th,td{padding:6px 8px;border-bottom:1px solid rgba(255,255,255,.06);text-align:left}
@@ -475,6 +494,10 @@ td.r,th.r{text-align:right;font-variant-numeric:tabular-nums}
         <div class="box"><h3>每日访问趋势<small>柱高 = UV，悬停看 PV · 北京时间</small></h3><div id="daily"></div></div>
       </div>
       <div class="grid">
+        <div class="box"><h3>三盏歌灯对比<small>UV / 点亮时平均已玩多久</small></h3><div id="lamps"></div></div>
+        <div class="box"><h3>重拍老照片<small>UV / 重拍时平均已玩多久</small></h3><div id="photos"></div></div>
+      </div>
+      <div class="grid">
         <div class="box"><h3>来源域名 Top 15</h3><div id="refs"></div></div>
         <div class="box"><h3>国家 / 地区 Top 15</h3><div id="ctry"></div></div>
       </div>
@@ -486,7 +509,8 @@ td.r,th.r{text-align:right;font-variant-numeric:tabular-nums}
   </div>
 </div>
 <script>
-const $=s=>document.querySelector(s),REG={coral:'珊瑚花园',kelp:'巨藻森林',wreck:'沉船湾',city:'沉没之城',glow:'荧光谷'};
+const $=s=>document.querySelector(s),REG={coral:'珊瑚花园',kelp:'巨藻森林',wreck:'沉船湾',city:'沉没之城',glow:'荧光谷',organ:'风琴崖',star:'星砂原',ice:'冰檐'};
+const PHO={robot:'珊瑚花园',bones:'巨藻森林',octo:'沉船湾',city:'沉没之城',glow:'荧光谷',hole:'蓝洞',ice:'冰檐',isle:'灯塔岛'};
 const MODE={new:'新开局',resume:'继续下潜',restart:'从头开始',from_tour:'漂流接管',webgl2:'不支持 WebGL2',stream:'不支持解压流',error:'运行时异常'};
 let days=7,seq=0,key=sessionStorage.getItem('echo_stats_key')||'';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -515,7 +539,8 @@ function render(j){
     ['访问量 PV',s.pv,'独立访客 UV '+s.uv],
     ['3D 启动成功',s.bootOk,'成功率 '+pct(s.bootOk,bootTot)+(s.bootFail?'（失败 '+s.bootFail+'）':'')],
     ['开始下潜 UV',s.dive,'占启动 '+pct(s.dive,s.bootOk)+(s.tour?' · 漂流 '+s.tour:'')],
-    ['完整通关 UV',s.finaleDone,'占下潜 '+pct(s.finaleDone,s.dive)],
+    ['第一章通关 UV',s.finaleDone,'占下潜 '+pct(s.finaleDone,s.dive)],
+    ['「鲸路」通关 UV',s.roadDone,'占第一章通关 '+pct(s.roadDone,s.finaleDone)],
     ['平均加载耗时',s.avgBootMs?(s.avgBootMs/1000).toFixed(1)+'s':'—','从打开到标题页出现'],
   ].map(([k,v,sub])=>'<div class="card"><div class="k">'+k+'</div><div class="v">'+v+'</div><div class="s">'+sub+'</div></div>').join('');
 
@@ -528,8 +553,10 @@ function render(j){
     return '<div class="frow"><div>'+esc(x.label)+'</div><div class="track"><div class="fill" style="width:'+(x.uv/topUv*100).toFixed(1)+'%"></div></div><div class="num"><b>'+x.uv+'</b> ('+stepP+' / '+allP+')</div></div>';
   }).join('');
 
-  const eMax=Math.max(1,...j.echoes.map(x=>x.uv));
-  $('#echoes').innerHTML=j.echoes.length?j.echoes.map(x=>'<div class="frow"><div>'+esc(REG[x.region]||x.region)+'</div><div class="track"><div class="fill gold" style="width:'+(x.uv/eMax*100).toFixed(1)+'%"></div></div><div class="num"><b>'+x.uv+'</b> · '+(x.avgPlayS==null?'—':dur(x.avgPlayS))+'</div></div>').join(''):'<div class="empty">暂无回声记录</div>';
+  const rank=(rows,names,empty)=>{const m=Math.max(1,...rows.map(x=>x.uv));return rows.length?rows.map(x=>'<div class="frow"><div>'+esc(names[x.region]||x.region)+'</div><div class="track"><div class="fill gold" style="width:'+(x.uv/m*100).toFixed(1)+'%"></div></div><div class="num"><b>'+x.uv+'</b> · '+(x.avgPlayS==null?'—':dur(x.avgPlayS))+'</div></div>').join(''):'<div class="empty">'+empty+'</div>';};
+  $('#echoes').innerHTML=rank(j.echoes,REG,'暂无回声记录');
+  $('#lamps').innerHTML=rank(j.lamps,REG,'还没有人点亮歌灯');
+  $('#photos').innerHTML=rank(j.photos,PHO,'还没有人重拍照片');
 
   if(j.daily.some(x=>x.pv)){
     const n=j.daily.length,every=Math.ceil(n/8),dMax=Math.max(1,...j.daily.map(x=>x.uv));
@@ -547,7 +574,7 @@ function render(j){
   const dives=j.details.filter(x=>x.event==='dive').map(x=>[MODE[x.detail]||x.detail,x.total+' 次（'+x.uv+' 人）']);
   const fails=j.details.filter(x=>x.event==='boot_fail').map(x=>[(MODE[x.detail]||x.detail)+(x.msg?'：'+x.msg:''),x.total+' 次（'+x.uv+' 人）']);
   const fin=j.finale;
-  $('#extra').innerHTML=mini('下潜方式',dives)+mini('启动失败原因',fails)+mini('通关玩家平均收集',fin.uv?[['漂流瓶（共 8 封）',fin.avgLetters],['珍珠',fin.avgPearls],['生物图鉴（共 29 种）',fin.avgSpecies]]:[]);
+  $('#extra').innerHTML=mini('下潜方式',dives)+mini('启动失败原因',fails)+mini('第一章通关时平均收集',fin.uv?[['漂流瓶（共 8 封）',fin.avgLetters],['珍珠',fin.avgPearls],['生物图鉴（第一章共 29 种）',fin.avgSpecies]]:[]);
 }
 
 $('#f').onsubmit=e=>{e.preventDefault();key=$('#pw').value.trim();if(!key)return;sessionStorage.setItem('echo_stats_key',key);$('#aerr').textContent='';load();};

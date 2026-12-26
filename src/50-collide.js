@@ -21,7 +21,7 @@ Col.dist = function (p, n, lim = 4) {
   } else if (hd < R - .5) { if (p.y < -24) { const w = R - 1.5 - hd; put(w, -(p.x - U.uHole.value.x) / max(hd, .1), 0, -(p.z - U.uHole.value.y) / max(hd, .1)); } }
   else { const h = T.H(p.x, p.z), N = T.N(p.x, p.z, _c1); put((p.y - h) * N.y, N.x, N.y, N.z); }
   const a = this.g.get(floor(p.x / this.C) * 4096 + floor(p.z / this.C)); if (a) for (const o of a) { if (o.off) continue; const d = this.one(o, p, lim); if (d < D) put(d, _cn.x, _cn.y, _cn.z); }
-  for (const o of this.dyn) { if (o.on === false) continue; const d = o.fn(p, _cn); if (d < D) put(d, _cn.x, _cn.y, _cn.z); }
+  for (const o of this.dyn) { if (o.on != null && !o.on) continue; const d = o.fn(p, _cn); if (d < D) put(d, _cn.x, _cn.y, _cn.z); }
   return D;
 };
 // 把半径 r 的球推出障碍，返回最大嵌入深度

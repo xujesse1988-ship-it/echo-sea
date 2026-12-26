@@ -2,15 +2,18 @@
 
 一个可以直接打开的三维海底世界。米拉驾驶外婆留下的潜艇“海螺号”，带着走失的小鲸噗噜，去找回散落在海底的五段回声。
 
+故事有两章。第一章的结局之后，海里安静一会儿，第二章「鲸路」就会自己开始：浮上海面，找到外婆的泡泡屋，点亮三盏歌灯，替鲸群指回家的路。旧存档已经通关的，读档后也会接着往下走。第二章开始以后，海图上多出三片新海域，船能开到海面上，昼夜会变，还能照着外婆的旧相册把八张照片重拍一遍。
+
 **怎么玩**：双击 `index.html`，不需要联网，也不需要服务器。需要支持 WebGL2 的新版 Chrome、Edge、Safari 或 Firefox。
 
 | 操作 | 键盘和鼠标 | 触屏 | 手柄 |
 | --- | --- | --- | --- |
 | 前进、转向 | W A S D，或按住鼠标朝那边开 | 按住屏幕，朝手指方向开；或转动手机（见下） | 左摇杆，右扳机前进 |
 | 垂直上浮、下沉 | E、Q | 手指往上、往下 | 右肩键、左肩键 |
+| 浮出海面（第二章起） | 一直上浮；朝下开就潜回去 | 同左 | 同左 |
 | 鸣响声呐 | 空格，或鼠标右键 | 金色喇叭按钮 | A |
 | 加速 | Shift | 螺旋桨按钮 | B |
-| 海图、图鉴、漂流瓶、设置 | M、J、L、Esc | 顶部按钮 | |
+| 海图、图鉴、漂流瓶、相册、设置 | M、J、L、P、Esc | 顶部按钮 | |
 | 隐藏界面（截图用） | H | | |
 
 **转动手机来开**：点左下角的手机图标打开，再点一次关掉，设置里也能开关。打开时的拿法就是正中，左右倾斜是转向，前后倾斜是下潜、上浮。左下角的大按钮按住前进，点一下就一直走，再点一下停。浏览器只在 https 网页里提供手机的方向；iPhone 每次打开网页都会问一次是否允许。
@@ -24,8 +27,9 @@
 - `index.html`：成品，单个文件，包含全部模型、贴图、声音和字体。
 - `src/`：源代码，按文件名里的编号依次拼接，共用一个作用域。`index.tpl.html` 是页面骨架，`style.css` 是样式，`59-en.js` 是全部英文文案。
 - `bake/`：离线烘焙脚本，用代码生成模型、地形、贴图和布局。
-- `assets/`：烘焙结果。`pack.bin` 和 `pack.json` 是打包后的资源，`font.css` 是只含所需文字的字体子集。
+- `assets/`：烘焙结果。`pack.bin` 和 `pack.json` 是打包后的资源，`font.css` 是只含所需文字的字体子集，`photos.json` 是外婆的八张旧照片。
 - `vendor/`：精简后的 three.js r170。
+- `worker/`：线上版本的统计：收集同域上报，提供看板页面 `/stats`。
 
 ## 重新构建
 
@@ -47,7 +51,7 @@ node bake/lang.mjs
 
 ```sh
 npm install
-node bake/part.mjs deep      # 可选 sub fauna fish flora glow rocks city wreck props deep
+node bake/part.mjs deep      # 可选 sub fauna fish flora glow rocks city wreck props deep road
 node bake/lod2.mjs           # 改过 flora、glow、rocks 之后需要
 node bake/layout.mjs         # 改过地形或摆放之后需要
 node bake/pack.mjs
@@ -59,6 +63,23 @@ node build.mjs
 ```sh
 node bake/fonts.mjs ZCOOLKuaiLe-Regular.ttf ChillRoundM.ttf LXGWMarkerGothic-Regular.ttf SansitaSwashed.ttf Nunito.ttf
 ```
+
+外婆的旧照片是在游戏里拍好再做旧的。改了 `src/72-album.js` 里的取景，或者那几个地方的样子变了，就重拍（另外需要 `npm install --no-save playwright-core` 和一个 Chrome，用法写在脚本开头）：
+
+```sh
+node bake/photos.mjs "http://127.0.0.1:8000/index.html?still"
+node build.mjs
+```
+
+## 改第二章之前要知道的
+
+- **存档里记的是下标**。珍珠、漂流瓶、照片都按数组里的位置记，已有的不能调换顺序，新的只能加在后面。
+- **海面平时是天花板**。`Col.dist` 把水面当成障碍，船最高停在 2.3 米深；浮出海面由 `63-surf.js` 接手，把 `Col.fly` 打开才放行。测试浮出要用按键真的开上去，直接把船放到水面上测不出毛病。
+- **会动的障碍**（`Col.dyn`）用 `on` 开关。没出场的东西一定要关掉，否则会在原点留下一堵看不见的墙。
+- **结局的画面和配乐对着秒数**。`Road.home` 的九个镜头是 11、8、6、14、12、9、15、9、21 秒，`Mus.home` 按同样的时间写，要改就两边一起改。
+- **跳过过场是在黑屏里快进**，每个镜头里要办的事照样会办。所以镜头里改状态要写成“到了某一刻就办”，不要写成“正好等于某一刻才办”。
+- **冰檐的三块冰棱**位置由 `bake/prism.mjs` 算出，挪动任何一块都要重算，否则光可能提前照到灯，或者怎么转都照不到。
+- **新的统计事件**要同时加进 `worker/index.js` 的名单，不在名单里的会被丢掉。
 
 其他网址参数，测试用：`?dev` 只装载世界，不进标题；`?still` 不自动播放；`?touch` 强制使用触屏界面。
 

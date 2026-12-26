@@ -10,7 +10,8 @@ Chart.build = function () {
 // 探索过的格子
 Chart.see = function (s, x, z) { const n = this.fogN; s.fog ||= new Array(n).fill(0); let ch = false; const u = (x + 320) / 640 * n, v = (z + 320) / 640 * n; for (let j = max(0, floor(v - 2.2)); j <= min(n - 1, v + 2.2); j++) for (let i = max(0, floor(u - 2.2)); i <= min(n - 1, u + 2.2); i++) if (hypot(i + .5 - u, j + .5 - v) < 2.3 && !(s.fog[j] >>> i & 1)) { s.fog[j] = (s.fog[j] | 1 << i) >>> 0; ch = true; } return ch; };
 Chart.seen = (s, x, z) => { const n = 32, i = clamp(floor((x + 320) / 640 * n), 0, n - 1), j = clamp(floor((z + 320) / 640 * n), 0, n - 1); return s.fog ? s.fog[j] >>> i & 1 : 0; };
-const MARKS = { coral: [2, 76], kelp: [-160, 22], wreck: [152, 48], city: [84, -152], glow: [-130, -146], hole: [-14, -34], isle: [-50, 132] };
+const MARKS = { coral: [2, 76], kelp: [-160, 22], wreck: [152, 48], city: [84, -152], glow: [-130, -146], hole: [-14, -34], isle: [-50, 132], organ: [140, 184], star: [-150, 178], ice: [-20, -240], house: [-50, 177] };
+const FAR = { organ: 3, star: 3, ice: 3, house: 3 }; // 第二章走到第几步，海图上才画出来
 // 手绘小图标（以 0,0 为中心，约 60 像素见方）
 const ICON = {
   coral: 'M-20 22C-22 6-26 2-28-8M-22 4C-16 0-15-6-15-14M-20 22C-6 24 4 24 20 22M0 23C0 6-2-4-4-22M-1 2C5-2 8-8 9-17M20 22C20 10 24 4 27-6M21 8C16 4 15 0 15-6',
@@ -18,14 +19,22 @@ const ICON = {
   wreck: 'M-30 6L24 20C28 12 30 6 30-2L-22-12C-26-8-29 0-30 6ZM-8-9L2-34M2-34C8-28 12-24 20-23L-2-18M12-5L20-22M-18 3l8 2M-2 7l8 2M14 11l6 1.500',
   city: 'M-28 24H28M-22 24V0M-10 24V0M-24 0H-8M-26-4H-6M10 24V-6M22 24V-6M8-6H24M4 24C4-26 28-26 28 24M16-18V-26M-16-4V-14M-22-14C-20-26-12-26-10-14Z',
   glow: 'M-12 24C-10 12-12 4-13-2M-30-2C-28-20 2-20 4-2-6 3-20 3-30-2ZM14 24C15 16 14 10 13 6M2 6C4-6 24-6 26 6 18 10 10 10 2 6ZM-20-8h.1M-10-10h.1M10 2h.1M18 2h.1',
+  organ: 'M-24 22V0h9V22M-12 22V-14h9V22M0 22V-24h9V22M12 22V-8h9V22M-28 24H28M-22 5h5M-10-8h5M2-18h5M14-2h5',
+  star: 'M0-22L6-7 22-6 9 4 14 20 0 11-14 20-9 4-22-6-6-7ZM-26 20h.1M26 14h.1M-20-20h.1M22-20h.1',
+  ice: 'M-26 2L-14-20-4-12 6-24 20-8 26 2ZM-20 8L-8 26 6 22 18 10M-4-12L2 2M-30 5H30',
+  house: 'M-18 10C-18-14 18-14 18 10ZM-22 10H22M-12 10V22M12 10V22M0-8V10M-10-4C-6 0-6 6-6 10M10-4C6 0 6 6 6 10M0-14v-6',
 };
 Chart.draw = function (s, me) {
   const c = $('#map'), g = c.getContext('2d'), W = c.width, k = W / 640; g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, W, W); g.imageSmoothingEnabled = true; g.drawImage(this.base, 0, 0, W, W); const X = x => (x + 320) * k, Z = z => (z + 320) * k; g.lineCap = g.lineJoin = 'round';
   // 洋流
   g.setLineDash([10, 11]); g.lineWidth = 3; g.strokeStyle = 'rgba(247,252,250,.80)'; for (const q in App.streams.paths) { const p = App.streams.paths[q].cv.getPoints(24); g.beginPath(); p.forEach((v, i) => i ? g.lineTo(X(v.x), Z(v.z)) : g.moveTo(X(v.x), Z(v.z))); g.stroke(); } g.setLineDash([]);
-  for (const id in ICON) { const [x, z] = MARKS[id], on = s.echo[ECHO.findIndex(e => e.id == id)]; g.save(); g.translate(X(x), Z(z) - 8); g.scale(1.55, 1.55); const p = new Path2D(ICON[id]); g.lineWidth = 6.500; g.strokeStyle = 'rgba(238,248,243,.82)'; g.stroke(p); g.lineWidth = 2.600; g.strokeStyle = on ? '#8a3d12' : '#0c3a50'; g.stroke(p); g.restore(); }
+  for (const id in ICON) { if (FAR[id] > s.rd) continue; const [x, z] = MARKS[id], on = FAR[id] ? id == 'house' || s.lamp[LAMPS.findIndex(e => e.id == id)] : s.echo[ECHO.findIndex(e => e.id == id)]; g.save(); g.translate(X(x), Z(z) - 8); g.scale(1.55, 1.55); const p = new Path2D(ICON[id]); g.lineWidth = 6.500; g.strokeStyle = 'rgba(238,248,243,.82)'; g.stroke(p); g.lineWidth = 2.600; g.strokeStyle = on ? '#8a3d12' : '#0c3a50'; g.stroke(p); g.restore(); }
   // 灯塔
   { const x = X(-39), z = Z(122); g.save(); g.translate(x, z); g.scale(1.4, 1.4); g.beginPath(); g.moveTo(-6, 12); g.lineTo(-4, -12); g.lineTo(4, -12); g.lineTo(6, 12); g.closePath(); g.fillStyle = '#fff'; g.fill(); g.fillStyle = '#d9513a'; g.fillRect(-5, -6, 10, 5); g.fillRect(-6, 4, 12, 5); g.lineWidth = 2; g.strokeStyle = '#0c3a50'; g.stroke(); g.beginPath(); g.arc(0, -16, 4.500, 0, TAU); g.fillStyle = '#ffd36a'; g.fill(); g.stroke(); g.restore(); }
+  // 回来的岛鲸，此刻游到了哪里
+  if (s.rd) for (const [W, c] of [[Deep.whale, '#1f6f9c'], ...Pod.L.filter(w => w.mode == 'loop').map(w => [w.W, { mill: '#2f8f6e', cedar: '#3f7f4a', town: '#6a78b8' }[w.id]])]) { g.save(); g.translate(X(W.position.x), Z(W.position.z)); g.rotate(PI - W.rotation.y); g.scale(1.3, 1.3); g.beginPath(); g.moveTo(0, -30); g.bezierCurveTo(13, -26, 11, 4, 3, 22); g.lineTo(13, 32); g.lineTo(0, 28); g.lineTo(-13, 32); g.lineTo(-3, 22); g.bezierCurveTo(-11, 4, -13, -26, 0, -30); g.closePath(); g.lineWidth = 5; g.strokeStyle = 'rgba(238,248,243,.85)'; g.stroke(); g.fillStyle = c; g.fill(); g.beginPath(); g.ellipse(0, -4, 4.5, 8, 0, 0, TAU); g.fillStyle = '#a8cf5a'; g.fill(); g.restore(); }
+  // 小铁数出来的：还没找到的珍珠和漂流瓶
+  if (s.pho && s.pho.includes(0)) { const dot = (x, z, r, c) => { g.beginPath(); g.arc(X(x), Z(z), r, 0, TAU); g.fillStyle = c; g.fill(); g.lineWidth = 2.5; g.strokeStyle = '#0c3a50'; g.stroke(); }; A.man.spots.pearls.forEach((p, i) => { if (!s.pearls.includes(i)) dot(p[0], p[2], 6, '#fff'); }); A.man.spots.bottles.forEach((p, i) => { if (!s.letters.includes(i)) { dot(p[0], p[2], 9, '#5fe0b0'); } }); }
   // 未探索处盖上图纸
   const n = this.fogN, f = document.createElement('canvas'); f.width = f.height = n; const fg = f.getContext('2d'), im = fg.createImageData(n, n); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const o = (j * n + i) * 4; im.data[o] = 226; im.data[o + 1] = 240; im.data[o + 2] = 234; im.data[o + 3] = s.done || (s.fog && s.fog[j] >>> i & 1) ? 0 : 255; } fg.putImageData(im, 0, 0);
   const m = document.createElement('canvas'); m.width = m.height = W; const mg = m.getContext('2d'); mg.imageSmoothingEnabled = true; mg.imageSmoothingQuality = 'high'; mg.filter = 'blur(9px)'; mg.drawImage(f, -10, -10, W + 20, W + 20); mg.filter = 'none'; mg.globalCompositeOperation = 'source-atop'; const r = rng(5); mg.strokeStyle = 'rgba(43,104,124,.30)'; mg.lineWidth = 2.200; mg.lineCap = 'round'; for (let i = 0; i < 190; i++) { const x = r() * W, y = r() * W, q = 7 + r() * 5; mg.beginPath(); mg.moveTo(x - q * 2, y); mg.quadraticCurveTo(x - q, y - q, x, y); mg.quadraticCurveTo(x + q, y - q, x + q * 2, y); mg.stroke(); } g.drawImage(m, 0, 0);

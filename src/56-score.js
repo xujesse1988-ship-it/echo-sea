@@ -8,6 +8,11 @@ Mus.song = [
   [[0, 71, 2], [2, 74, 1], [3, 78, 2], [5, 76, 1], [6, 74, 2], [8, 69, 4]],
   [[0, 67, 2], [2, 71, 1], [3, 74, 2], [5, 78, 1], [6, 76, 4], [10, 78, 1], [11, 79, 1]],
   [[0, 83, 2], [2, 81, 1], [3, 78, 2], [5, 76, 1], [6, 78, 2], [8, 76, 1], [9, 74, 3]]];
+// 远处的回答：和第一句一样长，低三度起，和它叠在一起唱也不打架（风琴崖的五根管子就是这五个音）
+Mus.ans = [[0, 66, 2], [2, 69, 1], [3, 74, 3], [6, 73, 2], [8, 71, 1], [9, 69, 3]];
+// 第六句。没有谁知道这首歌还有第六句，直到有人回答
+Mus.six = [[0, 78, 2], [2, 76, 1], [3, 74, 2], [5, 71, 1], [6, 69, 2], [8, 71, 1], [9, 74, 3]];
+Mus.five = Mus.song[4];
 // 外婆的主题：漫游的第二段，十二小节
 Mus.gran = [[[0, 66, 3], [3, 71, 3]], [[0, 73, 5], [5, 74, 1]], [[0, 74, 2], [2, 73, 1], [3, 71, 3]], [[0, 69, 6]], [[0, 69, 3], [3, 74, 3]], [[0, 76, 5], [5, 78, 1]], [[0, 76, 2], [2, 73, 1], [3, 69, 3]], [[0, 71, 6]], [[0, 67, 2], [2, 69, 1], [3, 71, 2], [5, 74, 1]], [[0, 76, 3], [3, 74, 3]], [[0, 74, 2], [2, 76, 1], [3, 69, 3]], [[0, 71, 3], [3, 73, 3]]];
 // 和弦：b 低音，v 铺底，a 分解
@@ -26,6 +31,10 @@ Mus.reg = {
   glow: { mel: ['ce', 'fl'], arp: 'ce', bass: 'st', pad: 'ch', hi: 'ce', den: .34, dark: 1 },
   open: { mel: ['pn', 'ob'], arp: 'pn', bass: 'st', pad: 'sp', hi: 'hp', den: .7 },
   abyss: { mel: ['hn', 'ce'], arp: 'pn', bass: 'st', pad: 'ch', hi: 'ce', den: .22, dark: 1 },
+  organ: { mel: ['hn', 'ob'], arp: 'hp', bass: 'st', pad: 'sp', hi: 'fl', den: .6 },
+  star: { mel: ['ce', 'fl'], arp: 'hp', bass: 'st', pad: 'ch', hi: 'ce', den: .5 },
+  ice: { mel: ['fl', 'ce'], arp: 'ce', bass: 'st', pad: 'ch', hi: 'bl', den: .4 },
+  deck: { mel: ['ac', 'fl'], arp: 'pn', bass: 'pz', off: 'pz', pad: 'sp', hi: 'ce', den: .75 },
 };
 Mus.pat = [[0, 1, 2, 3, 4, 3], [0, 2, 3, 4, 3, 2], [0, 1, 3, 2, 4, 3], [0, 2, 1, 3, 4, 5], [0, 3, 2, 4, 3, 5]];
 const _mr = rng(77);
@@ -64,6 +73,18 @@ Mus.cue = {
   calm(N) { [74, 73, 72, 71, 70, 69, 68, 67].forEach((n, j) => N(j * .13, 'pz', n - 12, .2, .5 - j * .03)); N(1.15, 'cl', 55, .8, .5); N(1.15, 'pz', 43, .4, .5); const t = 2.35; Mus.chord(N, t, 'G', 2.0, [['sp', .30], ['bass', .3]]); Mus.chord(N, t + 2.0, 'D', 2.8, [['sp', .34], ['bass', .32]]); [83, 90, 86, 81, 78, 86].forEach((n, j) => N(t + j * .33, 'ce', n, 1.2, .36)); Mus.phrase(N, t + 2.1, 4, .2, 'cl', -12, .42); return 7; },
   abyss(N) { for (const n of [26, 38, 45]) N(0, 'st', n < 33 ? n + 12 : n, 8, .36); N(0, 'tm', 38, 2, .40); Mus.chord(N, 1.5, 'D', 6, [['ch', .30]]); Mus.phrase(N, 3.0, 0, .55, 'hn', -12, .36); return 10.5; },
   title(N) { Mus.gliss(N, 0, 62, 86, .7, .26); return .6; },
+  // 鲸路：日落时她独自唱，没有回音
+  dusk(N) { for (const [t, c] of [[0, 'Bm'], [4, 'G'], [8, 'Em']]) Mus.chord(N, t, c, 4.1, [['bass', .26], ['sp', .28]]); N(12.4, 'st', 71, 4.5, .20); N(12.4, 'st', 78, 4.5, .16); [90, 86, 83].forEach((n, j) => N(13.6 + j * .9, 'ce', n, 2, .24)); for (const [k, q] of [[0, 18.6], [1, 20.6], [2, 22.6], [3, 24.6]]) { for (const [p, n, l] of Mus.gran[k]) N(q + p / 3, 'pn', n, l / 3 * .98, .46); Mus.run(N, q, ['B9', 'B9', 'G', 'G'][k], 1 / 3, 'hp', .20); Mus.chord(N, q, ['B9', 'B9', 'G', 'G'][k], 2.1, [['sp', .20], ['bass', .20]]); } return 27.5; },
+  // 泡泡屋：外婆的主题，像一只上了发条的八音盒
+  house(N) { const F = Mus.form.B; Mus.gliss(N, .9, 62, 90, .9, .28); for (let k = 0; k < 8; k++) { const q = 1.6 + k * 2, c = F[k]; for (const [p, n, l] of Mus.gran[k]) { N(q + p / 3, 'ce', n + 12, l / 3 * 1.3, .42); N(q + p / 3, 'pn', n, l / 3 * .98, .30); } Mus.run(N, q, c, 1 / 3, 'hp', .22); if (k > 1) Mus.chord(N, q, c, 2.1, [['sp', .18 + k * .012], ['bass', .18]]); } return 27; },
+  // 旧照片：八音盒一样的第一句，快门响时落在主和弦上
+  photo(N) { Mus.chord(N, .3, 'D', 3.6, [['sp', .16], ['bass', .15]]); Mus.chord(N, 3.9, 'Gl', 2.2, [['sp', .18], ['bass', .15]]); Mus.phrase(N, .35, 0, .44, 'ce', 12, .40); Mus.run(N, 6.2, 'D', .11, 'hp', .34, 0, 12); Mus.chord(N, 6.2, 'D', 3.2, [['sp', .25], ['ch', .20], ['bass', .20]]); return 9; },
+  stars(N) { ['GD', 'D', 'Gl', 'Bm', 'G', 'As'].forEach((c, k) => { const q = k * 1.8; Mus.chord(N, q, c, 1.95, [['ch', .24 + k * .03], ['sp', .24 + k * .03], ['bass', .24]]); Mus.run(N, q, c, .15, 'ce', .24, 12, 12); Mus.run(N, q, c, .30, 'hp', .30); }); Mus.phrase(N, .4, 0, .42, 'fl', 0, .44); Mus.phrase(N, 5.6, 4, .40, 'fl', 0, .5); return 11; },
+  // 点灯：0 噗噜唱 / 3.7 灯亮 / 8 光柱出水 / 12.9 远处的回答 / 17.5 她回来了
+  lamp(N, i) { const E = 1 / 3; Mus.chord(N, .3, 'D', 2.1, [['sp', .22], ['bass', .22]]); Mus.chord(N, 2.4, 'Ac', 1.4, [['sp', .24], ['bass', .24]]); Mus.run(N, .5, 'D', E, 'hp', .26); Mus.run(N, 2.5, 'Ac', E, 'hp', .26, 0, 3); Mus.gliss(N, 3.4, 57, 93, .8, .36); Mus.chord(N, 3.9, 'D', 4.0, [['bass', .40], ['sp', .38], ['ch', .28], ['hn', .28, 0, 3]]); [78, 81, 86, 90].forEach((n, j) => N(4.0 + j * .2, 'ce', n, 1.8, .36));
+    ['Bm', 'G', 'Em'].forEach((c, k) => { const q = 8 + k * 1.5; Mus.chord(N, q, c, 1.6, [['sp', .30 + k * .06], ['bass', .30 + k * .05]]); for (let e = 0; e < 8; e++) N(q + e * .1875, 'ss', Mus.ch[c].a[1 + e % 4], .18, .24 + k * .05); }); for (const n of [45, 57, 64]) N(12.5, 'st', n, 4.8, .20); N(12.7, 'hn', 57, 4.4, .20); for (let j = 0; j < 12; j++) N(16.2 + j * .1, 'tm', 45, .2, .10 + j * .035); N(16.1, 'cr', 60, 1.4, .42);
+    const t = 17.5, B = 2, e = B / 6, A = [['fl', 'ob'], ['cl', 'ch'], ['hn', 'tb']][i]; N(t, 'cy', 60, 2.8, .40); N(t, 'tm', 38, 1.4, .72); ['D', 'Ac', 'D', 'Ac', 'G', 'As', 'D'].forEach((c, k) => { const q = t + k * B, v = k > 5 ? .34 : .46; Mus.chord(N, q, c, k > 5 ? 3.4 : B * 1.05, [['bass', v + .06], ['sp', v], ['ch', v - .14]]); if (k < 6) { Mus.run(N, q, c, e, 'hp', .40); Mus.run(N, q, c, e, 'pz', .24); } });
+    for (const [p, n, l] of Mus.ans) for (const [j, o, v] of [['st', 0, .62], [A[0], A[0] == 'hn' || A[0] == 'cl' ? -12 : 0, .58]]) N(t + p * e, j, n + o, l * e * .98, v); Mus.phrase(N, t + 2 * B, 0, e, 'st', 0, .66); for (const [p, n, l] of Mus.ans) for (const [j, o, v] of [['hn', -12, .52], [A[1], A[1] == 'tb' ? -24 : A[1] == 'ob' ? 0 : -12, .46]]) N(t + 2 * B + p * e, j, n + o, l * e * .98, v); Mus.phrase(N, t + 4 * B, 4, e, 'st', 0, .60); [86, 90, 93].forEach((n, j) => N(t + 6 * B + .1 + j * .2, 'ce', n, 2, .32)); if (i == 2) for (let j = 0; j < 3; j++) N(t + 8.2 + j * 1.0, 'bl', 74, 3, .36); return 33.5; },
 };
 // 结局：总长 116.5 秒，与 65-finale.js 的八个镜头对齐
 Mus.finale = function () {
@@ -86,5 +107,30 @@ Mus.finale = function () {
   { const t = 76.2, e = 2.05 / 6; N(t, 'cy', 60, 3.2, .62); N(t, 'tm', 43, 1.2, .95); for (const [i, o, v] of [['st', 0, .86], ['st', -12, .72], ['hn', -12, .84], ['fl', 0, .62], ['tb', -24, .56], ['ch', -12, .56]]) this.phrase(N, t, 4, e, i, o, v); this.chord(N, t, 'Gl', 2.1, [['bass', .74], ['ch', .52], ['st', .48]]); this.chord(N, t + 2.05, 'As', 1.05, [['bass', .70], ['ch', .50], ['st', .48]]); this.chord(N, t + 3.07, 'D', 1.1, [['bass', .70], ['ch', .50], ['st', .48]]); this.run(N, t, 'Gl', e / 2, 'hp', .5, 12, 12); N(80.3, 'cy', 60, 3.6, .55); N(80.3, 'tm', 38, 1.6, .95); N(80.3, 'bl', 74, 4, .5); this.chord(N, 80.3, 'D', 3.4, [['bass', .62], ['st', .52], ['ch', .46], ['hn', .46, 0, 3]]); this.gliss(N, 82.4, 93, 57, 2.6, .28); this.chord(N, 83.4, 'GD', 3.2, [['sp', .28], ['bass', .26]]); }
   // 八 86.5–116.5 日出：钢琴领，整首歌从头唱完
   { const B = 2.5, e = B / 6; F.forEach((q, k) => { const t = 86.5 + k * B, cs = q.split(' '), v = .26 + .10 * smooth(2, 8, k) - .10 * smooth(9, 11, k); cs.forEach((c, h) => { const l = B / cs.length; this.chord(N, t + h * l, c, l * 1.08, [['sp', v], ['bass', v]]); this.run(N, t + h * l, c, e, k % 2 ? 'hp' : 'pn', .30, 0, cs.length > 1 ? 3 : 6); if (k > 5 && k < 10) this.chord(N, t + h * l, c, l, [['ch', .24]]); }); }); [['pn', 0, .62], ['fl', 0, .56], ['cl', -12, .60], ['st', 0, .56], ['fl', 0, .62]].forEach(([i, o, v], p) => this.phrase(N, 86.5 + p * 2 * B, p, e, i, o, v)); this.phrase(N, 86.5 + 8 * B, 4, e, 'st', -12, .46); this.phrase(N, 86.5 + 8 * B, 4, e, 'ce', 12, .30); [74, 78, 81, 86, 90, 93].forEach((n, j) => N(86.5 + 11 * B + .3 + j * .22, 'ce', n, 2, .30)); this.chord(N, 116.4, 'D', 4, [['sp', .28], ['bass', .28], ['pn', .34]]); }
+  return L.sort((a, b) => a[0] - b[0]);
+};
+// 第二个结局：总长 105 秒，与 69-road.js 里 Road.home 的八个镜头对齐
+Mus.home = function () {
+  const L = [], N = (t, i, n, l, v) => L.push([t, i, n, l, v]), F = this.form, ph = (S, t, e, i, o, v) => { for (const [q, n, l] of S) N(t + q * e, i, n + o, l * e * .98, v * (q % 3 ? .93 : 1)); };
+  // 一 0–11 灯塔下面：外婆的主题，像有人在厨房里哼
+  for (let k = 0; k < 4; k++) { const t = .5 + k * 2.4, c = F.B[k]; ph(this.gran[k], t, .4, 'pn', 0, .50); if (k > 1) ph(this.gran[k], t, .4, 'cl', 0, .34); this.run(N, t, c, .4, 'hp', .24); this.chord(N, t, c, 2.5, [['sp', .18 + k * .03], ['bass', .22]]); }
+  // 二 11–25 她听不见，手底下的栏杆却在响：钢片琴点着远处那一句的节奏
+  this.chord(N, 11.2, 'Em', 3.6, [['sp', .22], ['bass', .18]]); this.chord(N, 14.4, 'B9', 2.4, [['sp', .18]]); for (const n of [38, 50, 57]) N(16, 'st', n, 9.2, .17); ph(this.song[0], 16.1, .5, 'ce', 12, .22); ph(this.song[0], 16.1, .5, 'hp', -12, .20); for (const n of [45, 57, 62, 64]) N(21.8, 'sp', n, 3.4, .30); [81, 86, 88, 93].forEach((n, j) => N(22.4 + j * .5, 'ce', n, 1.6, .22)); for (let j = 0; j < 14; j++) N(23.6 + j * .1, 'tm', 45, .2, .08 + j * .03);
+  // 三 25–39 一呼，一应。每浮上来一头，就多一样乐器
+  N(25, 'tm', 38, 2, .72); N(25, 'cy', 60, 2.6, .30); this.chord(N, 25.1, 'D', 3.1, [['bass', .52], ['st', .36], ['ch', .34]]); this.chord(N, 28.1, 'Ac', 3.1, [['bass', .50], ['st', .36], ['ch', .34]]); ph(this.song[0], 25.1, .5, 'hn', -12, .72); ph(this.song[0], 25.1, .5, 'tb', -24, .50);
+  this.chord(N, 31.1, 'D', 3.1, [['bass', .44], ['sp', .42], ['ch', .26]]); this.chord(N, 34.1, 'Ac', 3.1, [['bass', .46], ['sp', .46], ['ch', .32]]); ph(this.ans, 31.1, .5, 'st', 0, .52); ph(this.ans.slice(0, 3), 31.1, .5, 'fl', 0, .56); ph(this.ans.slice(3), 31.1, .5, 'cl', -12, .56); ph(this.ans.slice(4), 31.1, .5, 'hn', -12, .52); this.run(N, 31.1, 'D', .25, 'hp', .32, 0, 12); this.run(N, 34.1, 'Ac', .25, 'hp', .34, 0, 12);
+  this.chord(N, 37.1, 'As', 2, [['bass', .46], ['st', .42], ['ch', .32]]); this.gliss(N, 37.6, 57, 93, 1.3, .36); N(36.9, 'cr', 60, 2.0, .46); for (let j = 0; j < 12; j++) N(37.8 + j * .1, 'tm', 45, .2, .12 + j * .035);
+  // 四 39–51 姨妈们：主题第二、三、四句，跳着舞
+  for (let p = 1; p < 4; p++) { const t = 39 + (p - 1) * 4, e = 1 / 3; ph(this.song[p], t, e, 'st', 0, .64); ph(this.song[p], t, e, ['ac', 'fl', 'ac'][p - 1], 0, .56); for (const [q, n, l] of this.song[p]) { const c = this.ch[F.A[p * 2 + (q > 5 ? 1 : 0)]]; let b = 0; for (const x of c.v) if (n - x >= 3 && n - x <= 10) b = x; if (b) N(t + q * e, 'hn', b, l * e, .46); } for (let k = 0; k < 2; k++) { const c = F.A[p * 2 + k], q = t + k * 2; this.chord(N, q, c, 2.05, [['bass', .48], ['sp', .36], ['ch', .22]]); this.run(N, q, c, e, 'hp', .40); for (const u of [1, 2, 4, 5]) for (const n of this.ch[c].v.slice(1, 3)) N(q + u * e, 'pz', n, .2, .30); N(q, 'tm', 38 + (k ? 7 : 0), .6, .36); } } N(39, 'cy', 60, 2.6, .40); for (let j = 0; j < 3; j++) N(42.6 + j * 1.0, 'bl', 74, 3, .34);
+  // 五 51–60 海风真大：只剩钢琴
+  for (let k = 0; k < 4; k++) { const t = 51.2 + k * 2.2, c = F.B[8 + k], e = 2.2 / 6; ph(this.gran[8 + k], t, e, 'pn', 0, .48); this.run(N, t, c, e, 'hp', .20); this.chord(N, t, c, 2.3, [['sp', .20 + k * .05], ['bass', .20 + k * .04]]); if (k > 1) ph(this.gran[8 + k], t, e, 'st', 0, .30); } for (let j = 0; j < 9; j++) N(59.1 + j * .1, 'tm', 45, .2, .10 + j * .04); N(58.8, 'cr', 60, 1.2, .40);
+  // 六 60–75 第五句，然后，第一次有人唱出第六句
+  { const e = 1 / 3, all = (S, t, e, v) => { for (const [i, o, k] of [['st', 0, .80], ['st', -12, .60], ['hn', -12, .72], ['fl', 0, .56], ['ch', 0, .40]]) ph(S, t, e, i, o, k * v); }; N(60, 'cy', 60, 3, .5); N(60, 'tm', 38, 1.4, .85); all(this.song[4], 60, e, .92); this.chord(N, 60, 'Gl', 2.05, [['bass', .60], ['ch', .40], ['sp', .40]]); this.chord(N, 62, 'As', 1.05, [['bass', .56], ['ch', .38], ['sp', .40]]); this.chord(N, 63, 'D', 1.05, [['bass', .56], ['ch', .38], ['sp', .40]]); this.run(N, 60, 'Gl', e / 2, 'hp', .42, 0, 12);
+    N(64, 'cy', 60, 3, .56); N(64, 'tm', 43, 1.4, .92); all(this.six, 64, e, 1.02); ph(this.six, 64, e, 'tb', -24, .54); this.chord(N, 64, 'G', 2.05, [['bass', .66], ['ch', .46], ['st', .40]]); this.chord(N, 66, 'As', 1.05, [['bass', .62], ['ch', .44], ['st', .40]]); this.chord(N, 67, 'D', 1.05, [['bass', .64], ['ch', .46], ['st', .40]]); this.run(N, 64, 'G', e / 2, 'hp', .46, 12, 12); this.run(N, 66, 'As', e / 2, 'hp', .46, 12, 12);
+    const r = .46; N(68, 'cy', 60, 3.4, .60); N(68, 'tm', 43, 1.6, .95); all(this.six, 68, r, 1.08); ph(this.six, 68, r, 'tb', -24, .60); ph([[0, 86, 3], [3, 83, 3], [6, 81, 3], [9, 78, 3]], 68, r, 'fl', 0, .50); this.chord(N, 68, 'G', 2.8, [['bass', .70], ['ch', .50], ['st', .46]]); this.chord(N, 70.76, 'As', 1.42, [['bass', .66], ['ch', .48], ['st', .46]]); this.run(N, 68, 'G', r / 2, 'hp', .48, 12, 12); N(72.14, 'tm', 38, 1.6, .95); N(72.14, 'bl', 74, 4, .46); this.chord(N, 72.14, 'D', 3.2, [['bass', .64], ['st', .46], ['ch', .44], ['hn', .42, 0, 3]]); [78, 81, 86, 90, 93].forEach((n, j) => N(72.4 + j * .24, 'ce', n, 2, .34)); }
+  // 七 75–84 天快亮了
+  this.chord(N, 75.2, 'GD', 4.4, [['sp', .26], ['bass', .24]]); this.chord(N, 79.6, 'Gm', 2.1, [['sp', .22], ['bass', .22]]); this.chord(N, 81.7, 'As', 2.3, [['sp', .26], ['bass', .24]]); ph(this.song[0], 75.4, .36, 'ob', 0, .48); ph(this.ans, 79.7, .36, 'cl', 0, .48); this.run(N, 75.2, 'GD', .36, 'hp', .24, 0, 12); this.run(N, 79.7, 'D', .36, 'hp', .24, 0, 6); this.gliss(N, 82.8, 57, 90, 1.1, .26);
+  // 八 84–105 一起看日出：外婆的主题，接上第五句和第六句
+  { const B = 2.4, e = B / 6, cs = ['B9', 'B9', 'G', 'G', 'Gl', 'As D', 'G', 'As D']; cs.forEach((q, k) => { const t = 84 + k * B, c = q.split(' '), v = .30 + .03 * k; c.forEach((x, h) => { const l = B / c.length; this.chord(N, t + h * l, x, l * 1.08, [['sp', v], ['bass', v], ...(k > 3 ? [['ch', v - .10]] : [])]); this.run(N, t + h * l, x, e, k % 2 ? 'hp' : 'pn', .28, 0, c.length > 1 ? 3 : 6); }); if (k < 4) { ph(this.gran[k], t, e, 'fl', 0, .54); ph(this.gran[k], t, e, 'st', -12, .34); } }); ph(this.song[4], 84 + 4 * B, e, 'pn', 0, .60); ph(this.song[4], 84 + 4 * B, e, 'st', 0, .50); ph(this.six, 84 + 6 * B, e, 'fl', 0, .58); ph(this.six, 84 + 6 * B, e, 'cl', -12, .52); ph(this.six, 84 + 6 * B, e, 'st', 0, .46); ph(this.six, 84 + 6 * B, e, 'ce', 12, .26); this.chord(N, 103.2, 'D', 4, [['sp', .30], ['bass', .30], ['pn', .32]]); [74, 78, 81, 86, 90].forEach((n, j) => N(103.4 + j * .22, 'ce', n, 2, .28)); }
   return L.sort((a, b) => a[0] - b[0]);
 };

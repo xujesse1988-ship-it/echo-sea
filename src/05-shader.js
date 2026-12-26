@@ -12,7 +12,7 @@ const U = {
   uBlob: { value: arr(NBLOB, () => V4(0, -999, 0, 0)) },
   uSubP: { value: V3(0, -1e3, 0) }, uSubV: { value: V3() },
   uAbove: { value: 0 }, uHole: { value: V3(-14, -34, 29) }, uHoleL: { value: 0 },
-  uAirS: { value: V3(1, .95, .85) }, uAirA: { value: V3(.5, .7, .95) }, uAirG: { value: V3(.3, .4, .4) }, uAirH: { value: V3(.7, .85, .95) }, uGloA: { value: 0 }, uSil: { value: 0 },
+  uAirS: { value: V3(1, .95, .85) }, uAirA: { value: V3(.5, .7, .95) }, uAirG: { value: V3(.3, .4, .4) }, uAirH: { value: V3(.7, .85, .95) }, uGloA: { value: 0 }, uSil: { value: 0 }, uNight: { value: 0 },
 };
 const GLSL = {};
 // ── 防黑块 ── GLSL 里负数的 pow、零向量的 normalize、atan(0,0) 都是“结果未定义”。电脑上多半没事，手机显卡会算出 NaN（坏值），
@@ -31,7 +31,7 @@ const SM = ({ bad = 'vec4(0.)', ...o }) => {
   return new THREE.ShaderMaterial({ ...o, vertexShader: fix(o.vertexShader), fragmentShader: f });
 };
 GLSL.pars = `
-uniform float uT,uAbove;uniform vec3 uSun;
+uniform float uT,uAbove,uNight;uniform vec3 uSun;
 vec3 rotQ(vec4 q,vec3 v){return v+2.*cross(q.xyz,cross(q.xyz,v)+q.w*v);}
 float h11(float p){p=fract(p*.1031);p*=p+33.33;p*=p+p;return fract(p);}
 float h31(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}
@@ -111,6 +111,13 @@ if(uSil>.5)c=mix(vec3(.010,.050,.085),vec3(.05,.20,.27),pow(clamp(1.-abs(dot(N,V
 const LIGHT_KEYS = [ // 深度, 阳光, 强度, 顶光, 强度, 底光, 强度
   [0, '#fff2d6', 3.0, '#6fdcff', .80, '#2f7f8a', .50], [8, '#fff3d8', 2.7, '#58d2f6', .72, '#33747e', .46], [18, '#f6f6da', 2.3, '#40bfee', .62, '#275f7c', .40], [32, '#bff2de', 1.7, '#36b3e0', .60, '#175a7c', .40],
   [48, '#8fe6df', 1.30, '#2f9fd2', .56, '#17527a', .38], [66, '#86dce0', 1.16, '#2f90cc', .54, '#18507c', .38], [84, '#6cc4e6', .92, '#2f86cc', .50, '#1b4586', .36], [104, '#4486dc', .46, '#3a76cf', .47, '#2b2f8a', .36], [130, '#2f58b8', .20, '#2f62b6', .42, '#20287a', .33], [170, '#1c3a80', .05, '#2a5a9e', .38, '#182a66', .31], [256, '#101c40', .0, '#24508e', .34, '#142456', .28]];
-function makeLUT() { const n = 128, d = new Uint8Array(n * 4 * 4), K = LIGHT_KEYS.map(k => [k[0], [LV(k[1], k[2]), LV(k[3], k[4]), LV(k[5], k[6])]]); for (let i = 0; i < n; i++) { const x = i / (n - 1) * 256; let j = 0; while (j < K.length - 2 && K[j + 1][0] < x) j++; const t = smooth(0, 1, clamp((x - K[j][0]) / (K[j + 1][0] - K[j][0]))) * .5 + clamp((x - K[j][0]) / (K[j + 1][0] - K[j][0])) * .5; for (let r = 0; r < 3; r++) { const c = K[j][1][r].clone().lerp(K[j + 1][1][r], t), o = (r * n + i) * 4; d[o] = round(sqrt(clamp(c.x / 4)) * 255); d[o + 1] = round(sqrt(clamp(c.y / 4)) * 255); d[o + 2] = round(sqrt(clamp(c.z / 4)) * 255); d[o + 3] = 255; } } const t = new THREE.DataTexture(d, n, 4, THREE.RGBAFormat); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; }
-// CPU 端同一张表（给粒子、玻璃等用）
-const lightAt = (dep, r = 1) => { let j = 0; const K = LIGHT_KEYS; while (j < K.length - 2 && K[j + 1][0] < dep) j++; const t = clamp((dep - K[j][0]) / (K[j + 1][0] - K[j][0])); return LV(K[j][1 + r * 2], K[j][2 + r * 2]).lerp(LV(K[j + 1][1 + r * 2], K[j + 1][2 + r * 2]), t); };
+// 夜里的光：月光只照得进上面几十米，再往下和白天一样，靠生物自己发光
+const NIGHT_KEYS = [
+  [0, '#b4ccff', 1.02, '#3f7ed6', .50, '#21417f', .36], [8, '#a2c2ff', .92, '#3a78d2', .48, '#203f7c', .35], [18, '#8bb4ff', .78, '#356fca', .46, '#1d3a78', .34], [32, '#74a2f4', .62, '#3168c2', .44, '#1b3674', .33],
+  [48, '#5f92e6', .48, '#2d61ba', .43, '#1a3270', .33], [66, '#5080d2', .36, '#2a5bb0', .42, '#1a306e', .33], [84, '#4272c4', .26, '#2a5cb0', .42, '#1b3272', .33], [104, '#3566b0', .18, '#305fb4', .42, '#22307c', .33], [130, '#28509c', .09, '#2d5aa8', .40, '#1f2976', .32], [170, '#1c3a80', .04, '#2a5a9e', .38, '#182a66', .31], [256, '#101c40', .0, '#24508e', .34, '#142456', .28]];
+// 查找表的白天、夜晚两份先算好，之后按时辰调和（setLUT）
+const LUT = { n: 128, k: -1, A: null, B: null, t: null };
+LUT.data = function (keys) { const n = this.n, d = new Float32Array(n * 9), K = keys.map(k => [k[0], [LV(k[1], k[2]), LV(k[3], k[4]), LV(k[5], k[6])]]); for (let i = 0; i < n; i++) { const x = i / (n - 1) * 256; let j = 0; while (j < K.length - 2 && K[j + 1][0] < x) j++; const t = smooth(0, 1, clamp((x - K[j][0]) / (K[j + 1][0] - K[j][0]))) * .5 + clamp((x - K[j][0]) / (K[j + 1][0] - K[j][0])) * .5; for (let r = 0; r < 3; r++) { const c = K[j][1][r].clone().lerp(K[j + 1][1][r], t); d.set([c.x, c.y, c.z], (r * n + i) * 3); } } return d; };
+LUT.set = function (k) { if (abs(k - this.k) < .004 && !(k != this.k && (k == 0 || k == 1))) return; this.k = k; const { A, B } = this, d = this.t.image.data; for (let i = 0; i < this.n * 3; i++) for (let c = 0; c < 3; c++) d[i * 4 + c] = round(sqrt(clamp(mix(A[i * 3 + c], B[i * 3 + c], k) / 4)) * 255); this.t.needsUpdate = true; };
+function makeLUT() { LUT.A = LUT.data(LIGHT_KEYS); LUT.B = LUT.data(NIGHT_KEYS); const t = LUT.t = new THREE.DataTexture(new Uint8Array(LUT.n * 16).fill(255), LUT.n, 4, THREE.RGBAFormat); t.minFilter = t.magFilter = THREE.LinearFilter; LUT.set(0); return t; }
+

@@ -8,11 +8,11 @@ class Field {
   }
   set(i, x, y, z, s, q, c, seed, ys = 1, ao = 1) { this.a.set([x, y, z, s], i * 4); this.b.set(q, i * 4); this.c.set([c[0], c[1], c[2], seed], i * 4); this.d.set([ys, ao], i * 2); return this; }
   add(scene) { for (const l of this.L) scene.add(l.m); return this; }
-  update(cam, pl, q) { // pl：视锥六个平面；q：质量系数（缩短细节距离）
+  update(cam, pl, q, above = 0) { // pl：视锥六个平面；q：质量系数（缩短细节距离）；above < 0：顶端在水下的跳过
     const L0 = this.L[0], L1 = this.L[1], L2 = this.L[2]; for (const l of this.L) l.k = 0; if (this.on) {
       const { a, b, c, d, n, R, cy } = this, cx = cam.x, cY = cam.y, cz = cam.z, far = this.far * q.far, f2 = far * far, fade = this.fade, H = this.hide;
       for (let i = 0; i < n; i++) {
-        const o = i * 4, s = a[o + 3]; if (s <= 0 || (H && H[i])) continue; const x = a[o], ys = this.ys ? d[i * 2] : 1, y = a[o + 1] + cy * s * ys, z = a[o + 2], dx = x - cx, dy = y - cY, dz = z - cz, d2 = dx * dx + dy * dy + dz * dz, r = R * s * max(1, ys); if (d2 > (far + r) * (far + r)) continue;
+        const o = i * 4, s = a[o + 3]; if (s <= 0 || (H && H[i]) || above < 0 && a[o + 1] < -.7) continue; const x = a[o], ys = this.ys ? d[i * 2] : 1, y = a[o + 1] + cy * s * ys, z = a[o + 2], dx = x - cx, dy = y - cY, dz = z - cz, d2 = dx * dx + dy * dy + dz * dz, r = R * s * max(1, ys); if (d2 > (far + r) * (far + r)) continue;
         let out = false; for (let k = 0; k < 24; k += 4) if (pl[k] * x + pl[k + 1] * y + pl[k + 2] * z + pl[k + 3] < -r) { out = true; break; } if (out) continue;
         const D = sqrt(d2); if (!this.big && D > 34 + 62 * r) continue; const e = (D - r) / (this.lod * q.lod * (this.big ? 1 : .55 + .45 * s)), l = e < 1 ? L0 : L2 && e > 2.5 ? L2 : L1, k = l.k++, k4 = k * 4, A_ = l.at.iA.array, B_ = l.at.iB.array, C_ = l.at.iC.array, D_ = l.at.iD.array; A_[k4] = x; A_[k4 + 1] = a[o + 1]; A_[k4 + 2] = z; A_[k4 + 3] = s * min(1, (far + r - D) / fade, this.big ? 1 : (34 + 62 * r - D) / 6); for (let j = 0; j < 4; j++) { B_[k4 + j] = b[o + j]; C_[k4 + j] = c[o + j]; } D_[k * 2] = d[i * 2]; D_[k * 2 + 1] = d[i * 2 + 1];
       }
@@ -21,6 +21,8 @@ class Field {
   }
 }
 const Fields = []; const plane6 = new Float32Array(24), _fr = new THREE.Frustum();
+// air：水面以上那一遍，只有伸出水面的石柱和浮冰要更新
+Fields.air = cam => { _fr.setFromProjectionMatrix(_m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); _fr.planes.forEach((p, i) => plane6.set([p.normal.x, p.normal.y, p.normal.z, p.constant], i * 4)); for (const f of Fields) if (f.air) f.update(cam.position, plane6, { far: 5, lod: 1.4 }, f.air); };
 Fields.update = (cam, q) => { _fr.setFromProjectionMatrix(_m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); _fr.planes.forEach((p, i) => plane6.set([p.normal.x, p.normal.y, p.normal.z, p.constant], i * 4)); for (const f of Fields) f.update(cam.position, plane6, q); };
 
 // 摆动：水流 + 潜艇经过时的推挤 + 声呐波经过时的一颤
@@ -48,9 +50,9 @@ function buildFlora(scene, maze) {
     const S = SPEC[k] || {}, n = F[k], bin = A.bin('fl_' + k), sw = S.sway || [0, 0, 0, 0], em = S.em || [0, 0, 0, 0], kelp = k.startsWith('kelp') && k != 'kelplow'; let m;
     if (kelp) m = kelpMat(); else m = mat({ name: k, inst: 1, side: S.ds ? THREE.DoubleSide : THREE.FrontSide, defs: { PAT: S.pat || 0 }, uni: { uSway: { value: V4(...sw) }, uSp: { value: V4(...(S.sp || [0, 0, 0]), 0) }, uEm: { value: V4(...em) }, tMaze: { value: maze } }, vNeedPing: 1, vp: 'uniform vec4 uSway;',
       local: S.eel ? `float near_=distance(iA.xyz,uSubP);float hid=smoothstep(13.,6.5,near_+seed*2.5);for(int i=0;i<${NPING};i++)hid=max(hid,uPingC[i].a*step(distance(iA.xyz,uPing[i].xyz),uPing[i].w)*smoothstep(26.,16.,distance(iA.xyz,uPing[i].xyz)));p.y-=hid*.80;p.y=max(p.y,-.12);` : S.shy ? `float near_=distance(iA.xyz,uSubP);float hid=smoothstep(9.,4.,near_+seed*1.5)*${S.shy.toFixed(2)};float up_=smoothstep(.40,.50,p.y);p.xz*=1.-hid*.85*up_;p.y=mix(p.y,min(p.y,.42+(p.y-.42)*.12),hid*up_);` : '',
-      world: sw[0] ? SWAY : '', fp: FLORA_FP, surf: FLORA_SURF, post: em[0] ? `float bz=.75+.25*sin(uT*1.3+vI.a*31.);float fl=mix(1.,.45+.9*pow(.5+.5*sin(vL.y*2.6-uT*2.2+vI.a*9.),3.),uEm.w*.8);c+=mix(vI.rgb,vec3(1.),smoothstep(.75,1.,vX.y)*.35)*vX.y*vX.y*(uEm.x*mix(1.,bz,uEm.z)*fl+uEm.y*pg.a);` : (S.sp && S.sp[0] ? `c+=vI.rgb*pg.a*.10*(.3+vX.y);` : '') });
+      world: sw[0] ? SWAY : '', fp: FLORA_FP, surf: FLORA_SURF, post: em[0] ? `float bz=.75+.25*sin(uT*1.3+vI.a*31.);float fl=mix(1.,.45+.9*pow(.5+.5*sin(vL.y*2.6-uT*2.2+vI.a*9.),3.),uEm.w*.8);c+=mix(vI.rgb,vec3(1.),smoothstep(.75,1.,vX.y)*.35)*vX.y*vX.y*(uEm.x*mix(1.,bz,uEm.z)*fl+uEm.y*pg.a);` : (S.sp && S.sp[0] ? `c+=vI.rgb*pg.a*.10*(.3+vX.y);c+=vI.rgb*(.05+.95*vX.y*vX.y)*uNight*${k == 'grass' || k == 'kelplow' ? '.10' : '.34'}*(.7+.3*sin(uT*.8+vI.a*31.));` : '') });
     const f = new Field(k, n, { mat: m, far: S.far || (kelp ? 135 : 92), lod: S.lod || (kelp ? 26 : 12), big: S.big || kelp, ys: kelp, order: em[0] ? 1 : 0 }), a = A.p16(bin.o, n, 5), b = A.p8(bin.o + n * 10, n, 8), I8 = new Int8Array(b.buffer), rr = rng(n * 7 + k.length);
-    for (let i = 0; i < n; i++) { const q = [0, 1, 2, 3].map(j => I8[i * 8 + j] / 127), l = hypot(...q) || 1, c = [4, 5, 6].map(j => pow(b[i * 8 + j] / 255, 2) * 1.5); f.set(i, a[i * 5] / 65535 * 660 - 330, a[i * 5 + 1] / 65535 * 660 - 330, a[i * 5 + 2] / 65535 * 660 - 330, a[i * 5 + 3] / 65535 * 16, q.map(v => v / l), c, rr(), a[i * 5 + 4] / 65535 * 4, mix(.30, 1, b[i * 8 + 7] / 255)); }
+    for (let i = 0; i < n; i++) { const q = [0, 1, 2, 3].map(j => I8[i * 8 + j] / 127), l = hypot(...q) || 1, c = [4, 5, 6].map(j => pow(b[i * 8 + j] / 255, 2) * 1.5), X = a[i * 5] / 65535 * 660 - 330, Z = a[i * 5 + 2] / 65535 * 660 - 330; f.set(i, X, a[i * 5 + 1] / 65535 * 660 - 330 + Places.dh(X, Z), Z, Places.clear(X, Z) ? 0 : a[i * 5 + 3] / 65535 * 16, q.map(v => v / l), c, rr(), a[i * 5 + 4] / 65535 * 4, mix(.30, 1, b[i * 8 + 7] / 255)); }
     f.add(scene); Fields.push(f); Fields[k] = f;
   }
 }

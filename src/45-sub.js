@@ -1,20 +1,21 @@
 // ───────────────────────── 潜艇「海螺号」与驾驶员米拉（外观与小动作） ─────────────────────────
 const SUBU = { uCab: { value: 1 }, uLens: { value: 1 }, uFlap: { value: 0 }, tFace: { value: null }, uBlink: { value: 0 }, uHair: { value: V3() }, uPingK: { value: 0 }, uFill: { value: 1 }, uPa: { value: V3(.80, .082, .026) }, uPb: { value: V3(.955, .80, .56) } };
-// 脸：画布手绘两份（睁眼 / 闭眼），按正面投影贴到头部
-function faceTexture() {
+// 脸：画布手绘两份（睁眼 / 闭眼），按正面投影贴到头部。old：外婆，同一双眼睛，多几道笑纹
+function faceTexture(old) {
   const c = document.createElement('canvas'); c.width = 1024; c.height = 512; const g = c.getContext('2d'); g.lineCap = 'round'; g.lineJoin = 'round';
   for (let k = 0; k < 2; k++) {
     g.save(); g.translate(k * 512 + 256, 512); g.scale(1, -1); const ell = (x, y, a, b, r = 0) => { g.beginPath(); g.ellipse(x, y, a, b, r, 0, TAU); };
     for (const s of [-1, 1]) {
-      const X = s * 98, Y = 250; let q = g.createRadialGradient(s * 128, 188, 2, s * 128, 188, 46); q.addColorStop(0, 'rgba(240,110,90,.55)'); q.addColorStop(1, 'rgba(240,110,90,0)'); g.fillStyle = q; ell(s * 128, 188, 48, 34); g.fill();
+      const X = s * 98, Y = 250; if (old) { g.strokeStyle = 'rgba(170,96,70,.62)'; g.lineWidth = 4.5; for (const [a, b, c, d] of [[56, 26, 78, 40], [58, 10, 82, 12], [54, -8, 76, -18]]) { g.beginPath(); g.moveTo(X + s * a, Y + b); g.lineTo(X + s * c, Y + d); g.stroke(); } g.beginPath(); g.moveTo(s * 44, 186); g.quadraticCurveTo(s * 72, 158, s * 58, 118); g.stroke(); g.beginPath(); g.moveTo(X - 30, Y - 58); g.quadraticCurveTo(X, Y - 70, X + 32, Y - 56); g.stroke(); } let q = g.createRadialGradient(s * 128, 188, 2, s * 128, 188, 46); q.addColorStop(0, 'rgba(240,110,90,.55)'); q.addColorStop(1, 'rgba(240,110,90,0)'); g.fillStyle = q; ell(s * 128, 188, 48, 34); g.fill();
       if (!k) {
-        g.save(); ell(X, Y, 43, 50); g.clip(); g.fillStyle = '#fffdf6'; g.fillRect(X - 60, Y - 60, 120, 120); q = g.createLinearGradient(0, Y + 46, 0, Y - 46); q.addColorStop(0, '#2a1710'); q.addColorStop(.45, '#5b3018'); q.addColorStop(1, '#c07a35'); g.fillStyle = q; ell(X - s * 4, Y - 1, 34, 45); g.fill(); g.fillStyle = '#150b08'; ell(X - s * 4, Y + 4, 17, 25); g.fill(); g.fillStyle = 'rgba(40,20,20,.30)'; g.fillRect(X - 60, Y + 26, 120, 40); g.restore();
+        g.save(); ell(X, Y, 43, 50); g.clip(); g.fillStyle = '#fffdf6'; g.fillRect(X - 60, Y - 60, 120, 120); q = g.createLinearGradient(0, Y + 46, 0, Y - 46); q.addColorStop(0, '#2a1710'); q.addColorStop(.45, '#5b3018'); q.addColorStop(1, '#c07a35'); g.fillStyle = q; ell(X - s * 4, Y - 1, 34, 45); g.fill(); if (old) { g.fillStyle = 'rgba(120,150,170,.30)'; ell(X - s * 4, Y - 1, 34, 45); g.fill(); } g.fillStyle = '#150b08'; ell(X - s * 4, Y + 4, 17, 25); g.fill(); g.fillStyle = 'rgba(40,20,20,.30)'; g.fillRect(X - 60, Y + 26, 120, 40); g.restore();
         g.fillStyle = '#fff'; ell(X - 14, Y + 20, 11.5, 14); g.fill(); g.fillStyle = 'rgba(255,255,255,.85)'; ell(X + 13, Y - 20, 6, 8); g.fill();
         g.strokeStyle = '#2b1610'; g.lineWidth = 11; g.beginPath(); g.moveTo(X - 46, Y + 20); g.quadraticCurveTo(X - s * 4, Y + 74, X + 46, Y + 20); g.stroke(); g.lineWidth = 8; g.beginPath(); g.moveTo(X + s * 44, Y + 24); g.lineTo(X + s * 58, Y + 34); g.stroke(); g.lineWidth = 3.5; g.strokeStyle = 'rgba(80,40,30,.6)'; g.beginPath(); g.moveTo(X - 26, Y - 47); g.quadraticCurveTo(X, Y - 55, X + 26, Y - 47); g.stroke();
       } else { g.strokeStyle = '#2b1610'; g.lineWidth = 10; g.beginPath(); g.moveTo(X - 42, Y + 4); g.quadraticCurveTo(X, Y - 26, X + 42, Y + 4); g.stroke(); }
-      g.strokeStyle = '#6b3a24'; g.lineWidth = 9; g.beginPath(); g.moveTo(X - s * 34, Y + 90); g.quadraticCurveTo(X + s * 4, Y + 106, X + s * 40, Y + 88); g.stroke();
+      if (old && !k) { g.fillStyle = '#f0bd9c'; g.beginPath(); g.moveTo(X - 60, Y + 70); g.lineTo(X + 60, Y + 70); g.lineTo(X + 48, Y + 22); g.quadraticCurveTo(X, Y + 44, X - 48, Y + 22); g.closePath(); g.fill(); g.strokeStyle = '#4a3026'; g.lineWidth = 9; g.beginPath(); g.moveTo(X - 47, Y + 18); g.quadraticCurveTo(X, Y + 46, X + 47, Y + 18); g.stroke(); }
+      g.strokeStyle = old ? '#c9c3bd' : '#6b3a24'; g.lineWidth = 9; g.beginPath(); g.moveTo(X - s * 34, Y + 90); g.quadraticCurveTo(X + s * 4, Y + 106, X + s * 40, Y + 88); g.stroke();
     }
-    g.strokeStyle = '#a8432f'; g.lineWidth = 6.5; g.beginPath(); g.moveTo(-25, 122); g.quadraticCurveTo(0, 102, 25, 122); g.stroke(); g.strokeStyle = 'rgba(214,120,90,.7)'; g.lineWidth = 5; g.beginPath(); g.moveTo(-6, 176); g.quadraticCurveTo(2, 169, 8, 176); g.stroke(); g.restore();
+    g.strokeStyle = '#a8432f'; g.lineWidth = 6.5; g.beginPath(); if (old) { g.moveTo(-38, 128); g.quadraticCurveTo(0, 96, 38, 128); } else { g.moveTo(-25, 122); g.quadraticCurveTo(0, 102, 25, 122); } g.stroke(); g.strokeStyle = 'rgba(214,120,90,.7)'; g.lineWidth = 5; g.beginPath(); g.moveTo(-6, 176); g.quadraticCurveTo(2, 169, 8, 176); g.stroke(); g.restore();
   }
   const t = new THREE.CanvasTexture(c); t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; return t;
 }

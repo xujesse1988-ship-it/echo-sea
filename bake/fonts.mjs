@@ -1,8 +1,8 @@
 // 字体子集：node bake/fonts.mjs <中文标题.ttf> <中文正文.ttf> <中文补缺.ttf> <英文标题.ttf> <英文正文.ttf>
-// 从 src/ 里收集全部用字，缺字会列出来；输出 assets/font.css（woff2，内嵌）
+// 从 src/ 里收集全部用字（注释里的不算），缺字会列出来；输出 assets/font.css（woff2，内嵌）
 import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url'; import subset from 'subset-font';
 const D = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), [dispF, bodyF, fillF, dispE, bodyE] = process.argv.slice(2);
-let txt = ''; for (const f of fs.readdirSync(D + '/src')) txt += fs.readFileSync(D + '/src/' + f, 'utf8').replace(/^\s*\/\/.*$/gm, '');
+let txt = ''; for (const f of fs.readdirSync(D + '/src')) txt += fs.readFileSync(D + '/src/' + f, 'utf8').replace(/^\s*\/\/.*$/gm, '').replace(/\s\/\/ .*$/gm, '').replace(/\/\*[^\n]*?\*\//g, '');
 const base = Array.from({ length: 95 }, (_, i) => String.fromCharCode(32 + i)).join('') + '，。、；：？！“”‘’（）《》〈〉—…·％×＋－／↑↓←→　', all = [...new Set(base + txt.replace(/[^\u2010-\u203a\u2190-\u2193\u3000-\u303f\u4e00-\u9fff\uff00-\uffef]/g, ''))];
 // 读 cmap，看哪些字没有
 const cmap = b => { const u16 = o => b.readUInt16BE(o), u32 = o => b.readUInt32BE(o), n = u16(4); let c = 0; for (let i = 0; i < n; i++) if (b.toString('latin1', 12 + i * 16, 16 + i * 16) == 'cmap') c = u32(20 + i * 16); const S = new Set(), m = u16(c + 2); for (let i = 0; i < m; i++) { const o = c + u32(c + 8 + i * 8), f = u16(o); if (f == 4) { const sc = u16(o + 6) / 2; for (let s = 0; s < sc; s++) { const e = u16(o + 14 + s * 2), st = u16(o + 16 + sc * 2 + s * 2), dl = u16(o + 16 + sc * 4 + s * 2), rp = o + 16 + sc * 6 + s * 2, ro = u16(rp); for (let k = st; k <= e && k < 65535; k++) { const g = ro ? u16(rp + ro + (k - st) * 2) : (k + dl) & 65535; if (g) S.add(k); } } } else if (f == 12) { const g = u32(o + 12); for (let s = 0; s < g; s++) { const a = u32(o + 16 + s * 12), e = u32(o + 20 + s * 12); for (let k = a; k <= e; k++) S.add(k); } } } return S; };
